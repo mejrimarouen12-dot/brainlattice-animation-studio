@@ -3,13 +3,33 @@ from pathlib import Path
 from urllib.parse import urlparse
 import requests
 from fastapi import FastAPI, HTTPException, BackgroundTasks
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+import base64, binascii, secrets
 from pydantic import BaseModel, Field
 
 ROOT=Path(__file__).resolve().parent.parent
 OUT=ROOT/'output'; OUT.mkdir(exist_ok=True)
 API=os.getenv('AGNES_API_BASE','https://apihub.agnes-ai.com').rstrip('/'); MODEL='agnes-video-2.5-flash'
-app=FastAPI(title='BrainLattice Animation Studio',version='0.3.0')
+app=FastAPI(title='BrainLattice Animation Studio',version='0.3.1')
+
+@app.middleware("http")
+async def require_studio_login(request, call_next):
+ user=os.getenv("APP_USERNAME","").strip()
+ password=os.getenv("APP_PASSWORD","")
+ if not user or not password:
+  return JSONResponse({"detail":"Studio access is not configured"},status_code=503)
+ header=request.headers.get("authorization","")
+ try:
+  scheme, token=header.split(" ",1)
+  if scheme.lower()!="basic": raise ValueError("wrong auth scheme")
+  decoded=base64.b64decode(token,validate=True).decode("utf-8")
+  supplied_user,supplied_password=decoded.split(":",1)
+  valid=secrets.compare_digest(supplied_user,user) and secrets.compare_digest(supplied_password,password)
+ except (ValueError,UnicodeDecodeError,binascii.Error):
+  valid=False
+ if not valid:
+  return Response("Authentication required",status_code=401,headers={"WWW-Authenticate":'Basic realm="BrainLattice Studio", charset="UTF-8"'})
+ return await call_next(request)
 JOBS={}; LOCK=threading.Lock()
 NARRATION=[
 'What makes a volcano erupt? Come with Pip and look beneath Earths surface.',
