@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>BrainLattice Pip Studio — Private 3D Engine</title>
+<style>
+:root{color-scheme:dark;--bg:#080d16;--panel:#111a29;--line:#26364c;--muted:#91a4bc;--gold:#ffb34d;--cyan:#7de1df}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:#eef4ff;font:14px Inter,system-ui,sans-serif}
+#app{height:100%;display:grid;grid-template-rows:54px 1fr 82px}
+header{display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid var(--line);background:#0b1320}
+.brand{font-weight:800;letter-spacing:.04em}.brand span{color:var(--gold)}.tag{color:var(--muted);font-size:11px}
+main{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 310px}
+#viewport{position:relative;min-width:0;min-height:0;background:radial-gradient(ellipse at 50% 40%,#263449,#080d16 75%);overflow:hidden}
+#viewport canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;left:16px;top:14px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+.pill{padding:7px 10px;border:1px solid #ffffff22;border-radius:99px;background:#08111dcc;color:#dbe9fa;font-size:11px;backdrop-filter:blur(8px)}
+#hint{position:absolute;bottom:14px;left:16px;color:#b8c8dc;background:#08111dbb;padding:8px 11px;border-radius:8px;font-size:11px}
+aside{background:#0d1624;border-left:1px solid var(--line);padding:16px;overflow:auto}
+h2{font-size:14px;margin:0 0 12px}h3{font-size:11px;color:var(--cyan);text-transform:uppercase;letter-spacing:.12em;margin:20px 0 8px}
+p{color:var(--muted);font-size:12px;line-height:1.5}.field{display:grid;gap:6px;margin:10px 0}label{font-size:11px;color:#aebed2}
+input[type=file],select,button{font:inherit}input[type=file]{width:100%;font-size:11px;color:var(--muted)}
+button{border:1px solid #344760;background:#17263a;color:#edf5ff;border-radius:8px;padding:9px 11px;font-weight:650;cursor:pointer}
+button.primary{background:linear-gradient(135deg,#ffbd63,#e87936);border:0;color:#241407}
+button:disabled{opacity:.4;cursor:not-allowed}.row{display:flex;gap:8px}.row>*{flex:1}
+input[type=range]{width:100%;accent-color:var(--gold)}
+.stat{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #223047;color:var(--muted);font-size:11px}.stat b{color:#eef4ff;font-weight:600}
+#timeline{border-top:1px solid var(--line);background:#0b1320;padding:10px 16px;display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center}
+#playhead{width:100%}.time{font-variant-numeric:tabular-nums;color:#dbe9fa;font-size:12px;white-space:nowrap}
+#status{font-size:11px;color:var(--muted);margin-top:10px;min-height:32px}
+#caption{position:absolute;left:8%;right:8%;bottom:9%;text-align:center;font-size:clamp(16px,2.2vw,28px);font-weight:800;letter-spacing:.01em;text-shadow:0 3px 14px #000,0 1px 4px #000;pointer-events:none}
+#busy{position:absolute;inset:0;display:none;place-items:center;background:#060b12bb;font-weight:700;letter-spacing:.08em}
+@media(max-width:760px){main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 220px}aside{border-left:0;border-top:1px solid var(--line);padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:0 14px}aside h2,aside p,#status{grid-column:1/-1}h3{margin:8px 0}.field{margin:5px 0}#timeline{grid-template-columns:1fr;gap:5px;padding:8px 12px}.row{gap:6px}button{padding:8px}}
+</style>
+</head>
+<body>
+<div id="app">
+<header><div class="brand">BRAIN<span>LATTICE</span> / PIP STUDIO</div><div class="tag">PRIVATE 3D SCENE ENGINE · EXPERIMENTAL BUILD 01</div><div style="margin-left:auto" class="tag">LOCAL PREVIEW · NO AUTO-PUBLISH</div></header>
+<main>
+<section id="viewport">
+<div id="hud"><span class="pill">9:16 CINEMATIC STAGE</span><span class="pill">VOLCANO SEQUENCE · 60s</span><span class="pill" id="assetState">PROCEDURAL CHARACTER</span></div>
+<div id="caption"></div><div id="hint">Drag to orbit · Pinch / wheel to zoom · Import a rigged GLB/GLTF to replace the prototype character</div>
+<div id="busy">RECORDING CINEMATIC PREVIEW…</div>
+</section>
+<aside>
+<h2>Production controls</h2>
+<p>This is a scene-building engine, not a finished episode. Import a licensed rigged character to replace the procedural stand-in. Nothing is published automatically.</p>
+<h3>Character asset</h3>
+<div class="field"><label>Import GLB / GLTF character</label><input id="modelFile" type="file" accept=".glb,.gltf"></div>
+<div class="field"><label>Character scale</label><input id="scale" type="range" min=".5" max="2.5" step=".05" value="1"></div>
+<div class="field"><label>Animation clip</label><select id="clip"><option value="-1">Procedural acting</option></select></div>
+<div class="row"><button id="reset">Reset scene</button><button id="lights">Cinematic lights: ON</button></div>
+<h3>Shot direction</h3>
+<div class="field"><label>Camera movement</label><select id="cameraMode"><option value="story">Story camera</option><option value="orbit">Slow orbit</option><option value="push">Dolly push-in</option><option value="static">Locked shot</option></select></div>
+<div class="field"><label>Atmosphere</label><select id="atmos"><option value="cinematic">Volcanic haze</option><option value="clear">Clear air</option><option value="embers">Heavy embers</option></select></div>
+<div class="field"><label>Subtitle language</label><select id="language"><option>English</option><option>French</option><option>Arabic</option></select></div>
+<h3>Export preview</h3>
+<div class="row"><button id="play" class="primary">Play 60s scene</button><button id="record">Record WebM</button></div>
+<div class="row" style="margin-top:8px"><button id="stop">Stop</button><button id="download" disabled>Download video</button></div>
+<div class="stat"><span>Output stage</span><b>720 × 1280 · 9:16</b></div>
+<div class="stat"><span>Scene duration</span><b>60 seconds</b></div>
+<div class="stat"><span>Export format</span><b>WebM (browser)</b></div>
+<div class="stat"><span>Imported rig</span><b id="rigStatus">Not loaded</b></div>
+<div id="status">Initializing scene…</div>
+</aside>
+</main>
+<div id="timeline"><div class="time" id="clock">00:00 / 01:00</div><input id="playhead" type="range" min="0" max="60" step=".1" value="0"><div class="row" style="max-width:220px"><button id="pause">Pause</button><button id="restart">Restart</button></div></div>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+import {GLTFLoader} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+const $=id=>document.getElementById(id), viewport=$('viewport');
+const W=720,H=1280, duration=60;
+let scene,camera,renderer,controls,clock=new THREE.Clock(),elapsed=0,playing=false,recording=false,recorder=null,chunks=[],videoBlob=null,mixer=null,actions=[],activeModel=null,procedural=null,lightsOn=true,audioCtx=null,master=null;
+const mat=(color,roughness=.72,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+function mesh(g,m,parent,x=0,y=0,z=0){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o}
+function sphere(parent,m,p,s){const o=mesh(new THREE.SphereGeometry(1,32,24),m,parent,...p);o.scale.set(...s);return o}
+function capsule(parent,m,a,b,r){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A);const o=mesh(new THREE.CapsuleGeometry(r,Math.max(.01,d.length()-2*r),8,16),m,parent,...A.clone().add(B).multiplyScalar(.5).toArray());o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());return o}
+function init(){
+ scene=new THREE.Scene();scene.background=new THREE.Color('#101a29');scene.fog=new THREE.FogExp2('#172333',.022);
+ camera=new THREE.PerspectiveCamera(34,9/16,.1,100);camera.position.set(7,5.8,13);
+ renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true});renderer.setPixelRatio(1);renderer.setSize(W,H,false);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;viewport.prepend(renderer.domElement);
+ controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,2.5,0);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.48;controls.minDistance=5;controls.maxDistance=24;
+ scene.add(new THREE.HemisphereLight(0x9eb8d7,0x27140d,1.7));
+ const key=new THREE.DirectionalLight(0xffd6a0,3.3);key.position.set(-5,10,7);key.castShadow=true;key.shadow.mapSize.set(2048,2048);scene.add(key);
+ const rim=new THREE.PointLight(0xff6428,65,22,2);rim.position.set(2,4,-5);scene.add(rim);
+ const fill=new THREE.PointLight(0x7ba8ff,22,18,2);fill.position.set(-6,4,5);scene.add(fill);
+ scene.userData.lights=[key,rim,fill];
+ buildEnvironment();procedural=buildPip();scene.add(procedural);
+ window.addEventListener('resize',resize);resize();animate();$('status').textContent='Scene ready. Import a rigged character or preview the procedural stand-in.';
+}
+function buildEnvironment(){
+ const ground=mesh(new THREE.PlaneGeometry(80,80),mat('#252b31'),scene,0,-.15,0);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;
+ const rockMat=mat('#34343a'),dark=mat('#171c24'),lava= new THREE.MeshStandardMaterial({color:'#ff4b12',emissive:'#ff3100',emissiveIntensity:3,roughness:.35});
+ // Volcanic crater and broken basalt ridges
+ const mountain=mesh(new THREE.ConeGeometry(7.2,7.5,9,5,true),rockMat,scene,0,2.8,-5);mountain.scale.set(1.3,1,1);mountain.rotation.y=.18;mountain.castShadow=true;
+ const crater=mesh(new THREE.TorusGeometry(2.05,.32,12,64),dark,scene,0,6.3,-5);crater.rotation.x=Math.PI/2;crater.scale.set(1.3,1,1);
+ const pool=mesh(new THREE.CircleGeometry(1.75,48),lava,scene,0,6.1,-5);pool.rotation.x=-Math.PI/2;
+ for(let i=0;i<11;i++){const a=i/11*Math.PI*2,r=7+Math.sin(i*4)*.8;const rock=mesh(new THREE.DodecahedronGeometry(.8+Math.random()*.8,1),dark,scene,Math.cos(a)*r,.3,Math.sin(a)*r-4);rock.scale.y=.6+Math.random();rock.rotation.set(Math.random(),Math.random(),Math.random());rock.castShadow=true}
+ for(let i=0;i<5;i++){const flow=mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-2.1+i*.7,5.7,-5),new THREE.Vector3(-2.7+i*.8,4.4,-3.8),new THREE.Vector3(-3.2+i*.9,2.4,-2.7),new THREE.Vector3(-3.4+i*.9,.08,-1.8)]),36,.075,8,false),lava,scene);flow.castShadow=false}
+ const smokeMat=new THREE.MeshBasicMaterial({color:0x8b9aab,transparent:true,opacity:.12,depthWrite:false});
+ for(let i=0;i<16;i++){const s=mesh(new THREE.SphereGeometry(1,16,12),smokeMat,scene,Math.sin(i*2.4)*1.2,7+i*.38,-5+Math.cos(i)*.5);s.scale.set(.7+i*.07,.9+i*.08,.7+i*.07);s.userData.phase=i}
+ scene.userData.smoke=scene.children.filter(o=>o.userData.phase!==undefined);
+ const count=700,positions=new Float32Array(count*3);for(let i=0;i<count;i++){positions[i*3]=(Math.random()-.5)*17;positions[i*3+1]=Math.random()*11;positions[i*3+2]=(Math.random()-.5)*16-2}
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(positions,3));const points=new THREE.Points(geo,new THREE.PointsMaterial({color:0xff8a42,size:.055,transparent:true,opacity:.85}));points.userData.embers=true;scene.add(points);scene.userData.embers=points;
+}
+function buildPip(){
+ const root=new THREE.Group();root.name='Pip procedural stand-in';
+ const orange=mat('#d96a28'),cream=mat('#f3d6ae'),dark=mat('#3a2922'),teal=mat('#167e83'),black=mat('#15191d'),white=mat('#fff2dc'),gold=mat('#b87931',.35,.55);
+ // torso and chest
+ const body=new THREE.Group();root.add(body);body.position.y=1.65;
+ sphere(body,orange,[0,0,0],[.72,.95,.48]);sphere(body,cream,[0,-.1,.39],[.48,.72,.15]);
+ // backpack and straps
+ sphere(body,teal,[0,.1,-.48],[.55,.72,.26]);
+ capsule(body,mat('#e5b56e'),[-.46,.45,.25],[-.54,-.35,.25],.055);capsule(body,mat('#e5b56e'),[.46,.45,.25],[.54,-.35,.25],.055);
+ // articulated legs and boots
+ const legs=[];
+ for(const side of [-1,1]){const hip=new THREE.Group();hip.position.set(side*.32,-.62,0);body.add(hip);capsule(hip,orange,[0,0,0],[0,-.58,.03],.19);sphere(hip,dark,[0,-.64,.12],[.25,.16,.34]);legs.push(hip)}
+ // arms
+ const arms=[];
+ for(const side of [-1,1]){const arm=new THREE.Group();arm.position.set(side*.62,.45,0);body.add(arm);capsule(arm,orange,[0,0,0],[side*.16,-.52,.12],.16);sphere(arm,cream,[side*.16,-.56,.14],[.18,.16,.18]);arms.push(arm)}
+ // head, cheeks, muzzle
+ const head=new THREE.Group();head.position.set(0,1.05,.02);body.add(head);
+ sphere(head,orange,[0,0,0],[.72,.65,.59]);sphere(head,cream,[0,-.34,.42],[.42,.24,.28]);
+ // tapered fox muzzle and nose
+ const muzzle=mesh(new THREE.ConeGeometry(.3,.72,32),cream,head,0,-.19,.67);muzzle.rotation.x=Math.PI/2;muzzle.rotation.z=Math.PI;
+ sphere(head,black,[0,-.12,.94],[.13,.095,.12]);
+ for(const side of [-1,1]){
+  const ear=mesh(new THREE.ConeGeometry(.22,.62,24),orange,head,[side*.48,.55,-.02]);ear.rotation.z=-side*.22;
+  const inner=mesh(new THREE.ConeGeometry(.115,.4,20),mat('#a94d38'),head,[side*.48,.56,.12]);inner.rotation.z=-side*.22;
+  sphere(head,white,[side*.27,.04,.51],[.16,.21,.09]);sphere(head,black,[side*.27,.04,.59],[.075,.13,.055]);sphere(head,white,[side*.245,.1,.635],[.028,.04,.018]);
+  // goggles: brass rims, dark glass and strap
+  const ring=mesh(new THREE.TorusGeometry(.22,.055,12,36),gold,head,[side*.27,.36,.55]);sphere(head,mat('#6a8b96',.18,.25),[side*.27,.36,.53],[.18,.18,.045]);
+ }
+ const strap=mesh(new THREE.TorusGeometry(.53,.045,10,48),dark,head,[0,.34,.05]);strap.scale.set(1.3,.85,1);strap.rotation.x=.25;
+ // segmented expressive tail
+ const tail=new THREE.Group();tail.position.set(0,-.12,-.45);body.add(tail);
+ const t1=capsule(tail,orange,[0,0,0],[.3,-.28,-.62],.24);t1.rotation.z=-.45;
+ const t2=sphere(tail,orange,[.43,-.38,-.8],[.38,.34,.62]);const tip=sphere(tail,cream,[.48,-.47,-1.2],[.28,.27,.28]);
+ root.userData={body,head,arms,legs,tail};root.scale.setScalar(.92);root.position.set(-1.25,0,1.5);root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});return root;
+}
+function resize(){if(!renderer)return;const w=viewport.clientWidth,h=viewport.clientHeight;const scale=Math.min(w/W,h/H);renderer.domElement.style.width=(W*scale)+'px';renderer.domElement.style.height=(H*scale)+'px';renderer.domElement.style.position='absolute';renderer.domElement.style.left=((w-W*scale)/2)+'px';renderer.domElement.style.top=((h-H*scale)/2)+'px'}
+function setTime(t){elapsed=Math.max(0,Math.min(duration,t));$('playhead').value=elapsed;$('clock').textContent=fmt(elapsed)+' / 01:00';updateStory()}
+function fmt(t){return String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0')}
+const captions=[
+[0,8,'Pip discovers a mountain that should never be this quiet.'],
+[8,17,'Deep underground, heat is building pressure.'],
+[17,27,'Magma rises through cracks in the Earth.'],
+[27,37,'Gas expands. The mountain begins to tremble.'],
+[37,47,'The pressure finally finds a way out!'],
+[47,55,'An eruption sends ash and glowing rock into the sky.'],
+[55,60,'And this is how a volcano erupts.']
+];
+function updateStory(){const t=elapsed, u=procedural?.userData;if(u){u.body.position.y=1.65+Math.sin(t*2.1)*.045;u.head.rotation.y=Math.sin(t*.65)*.12;u.head.rotation.x=Math.sin(t*.8)*.035;u.arms[0].rotation.z=.12+Math.sin(t*2)*.12;u.arms[1].rotation.z=-.12-Math.sin(t*2)*.12;u.legs[0].rotation.x=Math.sin(t*2.4)*.04;u.legs[1].rotation.x=-Math.sin(t*2.4)*.04;u.tail.rotation.y=Math.sin(t*1.5)*.18;u.tail.rotation.x=Math.sin(t*1.2)*.08}
+ const beat=captions.find(c=>t>=c[0]&&t<c[1]);$('caption').textContent=beat?beat[2]:'';const mode=$('cameraMode').value;
+ if(mode==='story'){const k=t/60;camera.position.set(7-2.5*k,5.8-1.1*k,13-2.5*k);controls.target.set(-.4+Math.sin(k*4)*.35,2.4+Math.sin(k*3)*.35,-1)}
+ if(mode==='push'){camera.position.set(7-3*t/60,5.8-1.8*t/60,13-5*t/60);controls.target.set(-.5,2.5,-1)}
+ if(mode==='orbit'){const a=t/60*Math.PI*.7;camera.position.set(10*Math.sin(a),5.3,10*Math.cos(a)+1);controls.target.set(-.5,2.5,-1)}
+ if(mode==='static'){camera.position.set(7,5.8,13);controls.target.set(0,2.5,0)}
+ const haze=$('atmos').value;scene.fog.density=haze==='clear'?.008:haze==='embers'?.03:.022;scene.userData.embers.material.opacity=haze==='embers'?1:.65;
+}
+function audioStart(){if(audioCtx)return;audioCtx=new AudioContext();master=audioCtx.createGain();master.gain.value=.18;master.connect(audioCtx.destination);const osc=audioCtx.createOscillator(),gain=audioCtx.createGain(),filter=audioCtx.createBiquadFilter();osc.type='sawtooth';osc.frequency.value=43;filter.type='lowpass';filter.frequency.value=110;gain.gain.value=.12;osc.connect(filter);filter.connect(gain);gain.connect(master);osc.start()}
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);if(playing){setTime(elapsed+dt);if(elapsed>=duration){playing=false;if(recording)finishRecord()}}
+ const t=elapsed;for(const s of scene.userData.smoke||[]){const p=s.userData.phase;s.position.y=7+p*.38+Math.sin(t*.35+p)*.2;s.position.x=Math.sin(t*.25+p)*1.1}
+ const emb=scene.userData.embers;if(emb){const a=emb.geometry.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)+dt*(.35+(i%7)*.08);if(y>11)y=-.2;a.setY(i,y)}a.needsUpdate=true}
+ if(mixer)mixer.update(dt);controls.update();renderer.render(scene,camera)}
+async function importModel(file){$('status').textContent='Loading character asset…';const url=URL.createObjectURL(file);new GLTFLoader().load(url,gltf=>{if(activeModel)scene.remove(activeModel);activeModel=gltf.scene;activeModel.position.set(-1.25,0,1.5);activeModel.scale.setScalar(Number($('scale').value));activeModel.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material)o.material.needsUpdate=true}});scene.add(activeModel);if(procedural)procedural.visible=false;mixer=gltf.animations.length?new THREE.AnimationMixer(activeModel):null;actions=[];$('clip').innerHTML='<option value="-1">No imported animation</option>';gltf.animations.forEach((a,i)=>{actions.push(mixer.clipAction(a));$('clip').add(new Option(a.name||'Animation '+(i+1),i))});$('rigStatus').textContent=gltf.animations.length?gltf.animations.length+' clips':'Model loaded';$('assetState').textContent='IMPORTED 3D ASSET';$('status').textContent='Model loaded. Check scale, pose and animation before production.';URL.revokeObjectURL(url)},undefined,e=>{$('status').textContent='Model import failed: '+e.message;URL.revokeObjectURL(url)})}
+function startRecord(){if(!renderer.domElement.captureStream||!window.MediaRecorder){$('status').textContent='This browser does not support WebM capture.';return}chunks=[];const stream=renderer.domElement.captureStream(30);recorder=new MediaRecorder(stream,{mimeType:MediaRecorder.isTypeSupported('video/webm;codecs=vp9')?'video/webm;codecs=vp9':'video/webm'});recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{videoBlob=new Blob(chunks,{type:'video/webm'});$('download').disabled=false;$('status').textContent='Preview captured. This is WebM, not the validated final MP4.'};recorder.start(1000);recording=true;playing=true;setTime(0);$('busy').style.display='grid';audioStart();audioCtx?.resume()}
+function finishRecord(){recording=false;playing=false;if(recorder&&recorder.state!=='inactive')recorder.stop();$('busy').style.display='none'}
+$('modelFile').addEventListener('change',e=>{if(e.target.files[0])importModel(e.target.files[0])});
+$('scale').addEventListener('input',e=>{if(activeModel)activeModel.scale.setScalar(Number(e.target.value))});
+$('clip').addEventListener('change',e=>{actions.forEach(a=>a.stop());if(actions[Number(e.target.value)])actions[Number(e.target.value)].reset().play()});
+$('cameraMode').addEventListener('change',()=>updateStory());
+$('play').onclick=()=>{playing=true;audioStart();audioCtx?.resume()};$('pause').onclick=()=>playing=false;$('stop').onclick=()=>{playing=false;if(recording)finishRecord()};$('restart').onclick=()=>{setTime(0);playing=false};$('playhead').oninput=e=>{playing=false;setTime(Number(e.target.value))};
+$('record').onclick=startRecord;$('download').onclick=()=>{if(!videoBlob)return;const a=document.createElement('a');a.href=URL.createObjectURL(videoBlob);a.download='brainlattice-pip-preview.webm';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)};
+$('reset').onclick=()=>{if(activeModel){scene.remove(activeModel);activeModel=null;procedural.visible=true;$('assetState').textContent='PROCEDURAL CHARACTER';$('rigStatus').textContent='Not loaded'}setTime(0);camera.position.set(7,5.8,13);controls.target.set(0,2.5,0);$('status').textContent='Scene reset.'};
+$('lights').onclick=()=>{lightsOn=!lightsOn;scene.userData.lights.forEach(l=>l.visible=lightsOn);$('lights').textContent='Cinematic lights: '+(lightsOn?'ON':'OFF')};
+try{init()}catch(e){$('status').textContent='Engine initialization error: '+e.message}
+</script>
+</body></html>
