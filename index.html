@@ -39,13 +39,13 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 <header><div class="brand">BRAIN<span>LATTICE</span> / PIP STUDIO</div><div class="tag">PRIVATE 3D SCENE ENGINE · EXPERIMENTAL BUILD 01</div><div style="margin-left:auto" class="tag">LOCAL PREVIEW · NO AUTO-PUBLISH</div></header>
 <main>
 <section id="viewport">
-<div id="hud"><span class="pill">9:16 CINEMATIC STAGE</span><span class="pill">VOLCANO SEQUENCE · 70s</span><span class="pill" id="assetState">LOADING FOX BASE</span></div>
+<div id="hud"><span class="pill">9:16 CINEMATIC STAGE</span><span class="pill">VOLCANO SEQUENCE · 70s</span><span class="pill" id="assetState">ORIGINAL PIP MASCOT</span></div>
 <div id="caption"></div><div id="hint">Drag to orbit · Pinch / wheel to zoom · Original Pip mascot · expressive face and goggles</div>
 <div id="busy">RECORDING CINEMATIC PREVIEW…</div>
 </section>
 <aside>
 <h2>Production controls</h2>
-<p>This is a scene-building engine, not a finished episode. Original Pip mascot with visible eyes, muzzle, nose, smile, brows, ears and signature aviator goggles. Nothing is published automatically.</p>
+<p>This is an experimental scene-building preview, not a validated final episode. Original Pip mascot with visible eyes, muzzle, nose, smile, brows, ears and signature aviator goggles. Nothing is published automatically.</p>
 <h3>Character asset</h3>
 <div class="field"><label>Import GLB / GLTF character</label><input id="modelFile" type="file" accept=".glb,.gltf"></div>
 <div class="field"><label>Character scale</label><input id="scale" type="range" min=".5" max="2.5" step=".05" value="1"></div>
@@ -89,7 +89,7 @@ function init(){
  const fill=new THREE.PointLight(0x7ba8ff,22,18,2);fill.position.set(-6,4,5);scene.add(fill);
  scene.userData.lights=[key,rim,fill];
  buildEnvironment();procedural=buildPip();scene.add(procedural);procedural.visible=true;$('assetState').textContent='ORIGINAL PIP · EXPRESSIVE FACE';$('rigStatus').textContent='Procedural facial rig';$('status').textContent='Original Pip character loaded.';
- window.addEventListener('resize',resize);resize();animate();$('status').textContent='Scene ready. Import a rigged character or preview the procedural stand-in.';
+ window.addEventListener('resize',resize);resize();animate();$('status').textContent='Original Pip character ready. Face acting and idle animation enabled.';
 }
 function buildEnvironment(){
  const ground=mesh(new THREE.PlaneGeometry(80,80),mat('#252b31'),scene,0,-.15,0);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;
