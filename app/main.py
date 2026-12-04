@@ -60,7 +60,7 @@ JOBS={}; LOCK=threading.Lock()
 NARRATION=[
 "What makes a volcano erupt? Come with Pip and look beneath Earth's surface.",
 'Deep underground, intense heat can melt rock. This melted rock is called magma. While it stays underground, it is magma, not lava.',
-'Magma can be less dense than the solid rock around it, so it slowly rises through cracks in Earths crust.',
+'Magma can be less dense than the solid rock around it, so it slowly rises through cracks in Earth's crust.',
 'It can collect in an underground space called a magma chamber.',
 'Magma contains dissolved gases. As magma rises, pressure drops and gas bubbles grow, just like bubbles in fizzy soda.',
 'Growing gas bubbles push magma upward. Trapped gas can build pressure until magma breaks through the rock.',
@@ -127,7 +127,7 @@ def run_job(job_id,project):
   if total<60: raise RuntimeError(f'Project duration {total}s is below 60 seconds')
   for i,scene in enumerate(project.scenes,1):
    job.update(status='generating',progress=round((i-1)/len(project.scenes)*70),message=f'Generating scene {i}/{len(project.scenes)}')
-   payload={'model':MODEL,'prompt':scene.prompt,'mode':'text','seconds':scene.seconds,'size':'720P','aspect_ratio':'3:4'}
+   payload={'model':MODEL,'prompt':scene.prompt,'mode':'text','seconds':str(scene.seconds),'size':'720P','aspect_ratio':'9:16'}
    r=None
    for attempt in range(5):
     r=requests.post(f'{API}/v1/videos',headers=headers(),json=payload,timeout=90)
@@ -151,7 +151,7 @@ def run_job(job_id,project):
   normalized=[]
   for i,p in enumerate(clips,1):
    n=work/f'norm_{i:02}.mp4'
-   run(['ffmpeg','-y','-i',str(p),'-vf','scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=24,setsar=1','-c:v','libx264','-preset','veryfast','-crf','20','-an','-pix_fmt','yuv420p','-movflags','+faststart',str(n)]); normalized.append(n)
+   run(['ffmpeg','-y','-i',str(p),'-vf','scale=1080:1920:flags=lanczos,fps=24,setsar=1','-c:v','libx264','-preset','veryfast','-crf','20','-an','-pix_fmt','yuv420p','-movflags','+faststart',str(n)]); normalized.append(n)
   listing=work/'concat.txt'; listing.write_text(''.join(f"file '{p.as_posix()}'\n" for p in normalized))
   silent=work/'picture.mp4'; run(['ffmpeg','-y','-f','concat','-safe','0','-i',str(listing),'-c','copy','-movflags','+faststart',str(silent)])
   probe=subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','json',str(silent)],check=True,capture_output=True,text=True); duration=float(json.loads(probe.stdout)['format']['duration'])
