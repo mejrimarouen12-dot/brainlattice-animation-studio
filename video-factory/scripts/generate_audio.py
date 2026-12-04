@@ -120,9 +120,11 @@ def make_score() -> None:
 def write_srt() -> None:
     rows = []
     for i, (_, _, caption) in enumerate(LINES, 1):
-        start = i - 1
-        end = i
-        rows.append(f"{i}\n00:00:{start:02},000 --> 00:00:{end:02},000\n{caption}\n")
+        start = (i - 1) * 10
+        end = i * 10
+        start_stamp = f"00:{start // 60:02}:{start % 60:02},000"
+        end_stamp = f"00:{end // 60:02}:{end % 60:02},000"
+        rows.append(f"{i}\n{start_stamp} --> {end_stamp}\n{caption}\n")
     (ASSETS / "captions.srt").write_text("\n".join(rows), encoding="utf-8")
 
 async def main() -> None:
