@@ -134,8 +134,14 @@ def run_job(job_id,project):
    r=None
    for attempt in range(5):
     r=requests.post(f'{API}/v1/videos',headers=headers(),json=payload,timeout=90)
-    if r.status_code==503 and 'video_queue_full' in r.text: raise RuntimeError('Agnes free queue is full; no scene was created. Retry later.')
-    if r.status_code in (408,429,500,502,503,504,520,522,524): time.sleep(min(8*(2**attempt),60)); continue
+    if r.status_code==503 and 'video_queue_full' in r.text:
+     if attempt==4: raise RuntimeError('Agnes free queue remained full after 5 safe attempts; no scene was created. You can retry later.')
+     wait_seconds=(15,30,60,120)[attempt]
+     job.update(status='waiting_for_provider',progress=round((i-1)/len(project.scenes)*70),message=f'Agnes free queue is full. Safe retry {attempt+2}/5 in {wait_seconds}s; no scene has been created.')
+     time.sleep(wait_seconds)
+     continue
+    if r.status_code in (408,429,500,502,503,504,520,522,524):
+     raise RuntimeError(f'Agnes returned HTTP {r.status_code}; stopping to avoid duplicate scene requests. Check provider status before retrying.')
     break
    if r is None: raise RuntimeError('Agnes request returned no response')
    r.raise_for_status(); task=r.json(); vid=task.get('video_id') or task.get('id') or task.get('task_id') or (task.get('data') or {}).get('video_id')
