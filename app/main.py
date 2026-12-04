@@ -1,9 +1,9 @@
-import os, json, time, uuid, subprocess, shutil, threading
+import os, json, time, uuid, subprocess, shutil, threading, hmac, hashlib
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs
 import requests
-from fastapi import FastAPI, HTTPException, BackgroundTasks
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from fastapi import FastAPI, HTTPException, BackgroundTasks, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, RedirectResponse
 import base64, binascii, secrets
 from pydantic import BaseModel, Field
 
@@ -12,27 +12,53 @@ OUT=ROOT/'output'; OUT.mkdir(exist_ok=True)
 API=os.getenv('AGNES_API_BASE','https://apihub.agnes-ai.com').rstrip('/'); MODEL='agnes-video-2.5-flash'
 app=FastAPI(title='BrainLattice Animation Studio',version='0.3.1')
 
+SESSION_COOKIE="brainlattice_session"
+SESSION_TTL=60*60*24*7
+
+def session_signature(expires):
+ key=os.getenv("APP_SESSION_SECRET") or os.getenv("APP_PASSWORD","")
+ payload=f"brainlattice-studio:{os.getenv('APP_USERNAME','')}:{expires}"
+ return hmac.new(key.encode("utf-8"),payload.encode("utf-8"),hashlib.sha256).hexdigest()
+
+def valid_session(token):
+ try:
+  expires,signature=token.split(".",1)
+  if int(expires)<int(time.time()): return False
+  expected=session_signature(expires)
+  return secrets.compare_digest(signature,expected)
+ except (ValueError,TypeError):
+  return False
+
 @app.middleware("http")
 async def require_studio_login(request, call_next):
+ path=request.url.path
+ if path in ("/login","/logout"):
+  return await call_next(request)
  user=os.getenv("APP_USERNAME","").strip()
  password=os.getenv("APP_PASSWORD","")
  if not user or not password:
-  return JSONResponse({"detail":"Studio access is not configured"},status_code=503)
- header=request.headers.get("authorization","")
- try:
-  scheme, token=header.split(" ",1)
-  if scheme.lower()!="basic": raise ValueError("wrong auth scheme")
-  decoded=base64.b64decode(token,validate=True).decode("utf-8")
-  supplied_user,supplied_password=decoded.split(":",1)
-  valid=secrets.compare_digest(supplied_user,user) and secrets.compare_digest(supplied_password,password)
- except (ValueError,UnicodeDecodeError,binascii.Error):
-  valid=False
- if not valid:
-  return Response("Authentication required",status_code=401,headers={"WWW-Authenticate":'Basic realm="BrainLattice Studio", charset="UTF-8"'})
- return await call_next(request)
+  if path.startswith("/api/"):
+   return JSONResponse({"detail":"Studio access is not configured"},status_code=503)
+  return HTMLResponse("Studio login is not configured. Set APP_USERNAME and APP_PASSWORD in Render.",status_code=503)
+ authenticated=valid_session(request.cookies.get(SESSION_COOKIE,""))
+ if not authenticated:
+  header=request.headers.get("authorization","")
+  try:
+   scheme,token=header.split(" ",1)
+   if scheme.lower()!="basic": raise ValueError("wrong auth scheme")
+   decoded=base64.b64decode(token,validate=True).decode("utf-8")
+   supplied_user,supplied_password=decoded.split(":",1)
+   authenticated=secrets.compare_digest(supplied_user,user) and secrets.compare_digest(supplied_password,password)
+  except (ValueError,UnicodeDecodeError,binascii.Error):
+   authenticated=False
+ if authenticated:
+  return await call_next(request)
+ if path.startswith("/api/"):
+  return JSONResponse({"detail":"Authentication required","login_url":"/login"},status_code=401)
+ return RedirectResponse(url="/login",status_code=303)
 JOBS={}; LOCK=threading.Lock()
 NARRATION=[
-'What makes a volcano erupt? Come with Pip and look beneath Earths surface.',
+'What makes a volcano erupt? Come with Pip and look beneath Earth's surface.',
 'Deep underground, intense heat can melt rock. This melted rock is called magma. While it stays underground, it is magma, not lava.',
 'Magma can be less dense than the solid rock around it, so it slowly rises through cracks in Earths crust.',
 'It can collect in an underground space called a magma chamber.',
@@ -40,9 +66,9 @@ NARRATION=[
 'Growing gas bubbles push magma upward. Trapped gas can build pressure until magma breaks through the rock.',
 'When magma reaches the surface, we call it lava. Ash and hot gases may escape too, so people must stay far away.',
 'As lava cools, it becomes solid rock. Over many eruptions, these layers can build a volcano higher and higher.',
-'Now you know the secret: rising magma, expanding gas, and pressure can trigger an eruption. Follow CurioMind for more discoveries!'
+'Now you know the secret: rising magma, expanding gas, and pressure can trigger an eruption. Follow BrainLattice for more discoveries!'
 ]
-CAPTIONS=[(0,8,'What happens underneath a volcano?'),(8,17,'Melted underground rock is called MAGMA.'),(17,25,'Magma can slowly move upward.'),(25,33,'It may collect in a MAGMA CHAMBER.'),(33,42,'Dissolved gases form growing bubbles.'),(42,50,'Pressure can push magma toward the surface.'),(50,58,'At the surface, magma is called LAVA.'),(58,67,'Cooling lava hardens into new rock.'),(67,72,'Follow CurioMind for more adventures!')]
+CAPTIONS=[(0,8,'What happens underneath a volcano?'),(8,17,'Melted underground rock is called MAGMA.'),(17,25,'Magma can slowly move upward.'),(25,33,'It may collect in a MAGMA CHAMBER.'),(33,42,'Dissolved gases form growing bubbles.'),(42,50,'Pressure can push magma toward the surface.'),(50,58,'At the surface, magma is called LAVA.'),(58,67,'Cooling lava hardens into new rock.'),(67,72,'Follow BrainLattice for more adventures!')]
 class Scene(BaseModel):
  prompt:str=Field(min_length=20,max_length=1800)
  seconds:int=Field(default=10,ge=4,le=12)
@@ -141,6 +167,59 @@ def run_job(job_id,project):
   if not srt.exists() or voice.stat().st_size<10000: raise RuntimeError('Narration or subtitle validation failed')
   job.update(status='complete',progress=100,message='MP4 passed technical checks',file=str(final),duration=round(duration,2),width=1080,height=1920,audio=True,subtitles=True)
  except Exception as e: job.update(status='failed',message=str(e)[:1000])
+LOGIN_HTML="""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BrainLattice Studio — Sign in</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:#0c1422;color:#f5f7fb;font:16px system-ui}
+.card{width:min(100%,420px);padding:28px;background:#18263b;border:1px solid #31445f;border-radius:20px;box-shadow:0 24px 80px #0005}
+.mark{color:#aee7d9;font-size:12px;letter-spacing:.12em;font-weight:800}h1{margin:12px 0 6px;font-size:28px}.sub{color:#b9c6d8;line-height:1.5}
+label{display:block;margin:16px 0 7px;font-size:14px;color:#d8e2ef}input{width:100%;padding:14px;border:1px solid #49617d;border-radius:10px;background:#0c1728;color:white;font-size:16px}
+button{width:100%;margin-top:22px;padding:15px;border:0;border-radius:11px;background:#ff9855;color:#1b1720;font-weight:800;font-size:16px}
+.error{padding:10px 12px;border-radius:9px;background:#4a2229;color:#ffd9dc}.note{margin-top:18px;font-size:12px;color:#92a4bb}
+</style></head><body><main class="card"><div class="mark">PRIVATE PRODUCTION WORKSPACE</div>
+<h1>BrainLattice Studio</h1><p class="sub">Sign in to open your video production dashboard.</p>
+<!-- LOGIN_ERROR -->
+<form method="post" action="/login">
+<label for="username">Username</label><input id="username" name="username" autocomplete="username" required>
+<label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required>
+<button type="submit">Sign in securely</button></form>
+<p class="note">Your password is checked on the server and is never stored in this page.</p></main></body></html>"""
+
+@app.get("/login",response_class=HTMLResponse)
+def login_page():
+ return HTMLResponse(LOGIN_HTML,headers={"Cache-Control":"no-store"})
+
+@app.post("/login")
+async def login_submit(request:Request):
+ user=os.getenv("APP_USERNAME","").strip()
+ password=os.getenv("APP_PASSWORD","")
+ if not user or not password:
+  return HTMLResponse("Studio login is not configured. Set APP_USERNAME and APP_PASSWORD in Render.",status_code=503)
+ origin=request.headers.get("origin")
+ if origin and urlparse(origin).hostname!=request.url.hostname:
+  return HTMLResponse("Invalid login origin.",status_code=403)
+ body=(await request.body()).decode("utf-8","replace")
+ form=parse_qs(body,keep_blank_values=True)
+ supplied_user=form.get("username",[""])[0]
+ supplied_password=form.get("password",[""])[0]
+ valid=secrets.compare_digest(supplied_user,user) and secrets.compare_digest(supplied_password,password)
+ if not valid:
+  page=LOGIN_HTML.replace("<!-- LOGIN_ERROR -->",'<p class="error">Incorrect username or password. Please try again.</p>')
+  return HTMLResponse(page,status_code=401,headers={"Cache-Control":"no-store"})
+ expires=str(int(time.time())+SESSION_TTL)
+ token=expires+"."+session_signature(expires)
+ response=RedirectResponse(url="/",status_code=303)
+ response.set_cookie(SESSION_COOKIE,token,max_age=SESSION_TTL,httponly=True,secure=True,samesite="lax",path="/")
+ response.headers["Cache-Control"]="no-store"
+ return response
+
+@app.get("/logout")
+def logout():
+ response=RedirectResponse(url="/login",status_code=303)
+ response.delete_cookie(SESSION_COOKIE,path="/",secure=True,httponly=True,samesite="lax")
+ return response
+
 @app.get('/',response_class=HTMLResponse)
 def home():return (ROOT/'static/index.html').read_text(encoding='utf-8')
 @app.get('/api/health')
