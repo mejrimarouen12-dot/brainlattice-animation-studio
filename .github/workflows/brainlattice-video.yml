@@ -47,7 +47,7 @@ jobs:
           ffprobe -version | head -n 1
 
       - name: Install pinned HyperFrames and GSAP
-        run: npm install --no-audit --no-fund
+        run: npm_config_onnxruntime_node_install=skip npm_config_onnxruntime_node_install_cuda=skip npm install --no-audit --no-fund
 
       - name: Install free voice and score dependencies
         run: python -m pip install --upgrade pip numpy edge-tts
