@@ -14,3 +14,6 @@ This branch isolates video rendering from the Render web service.
 **Why Do Volcanoes Erupt?** — 70 seconds, English, vertical 1080×1920, 24 fps.
 
 The look is cinematic 2.5D vector animation with a consistent original Pip fox mascot. It is not a Pixar/AI-generated 3D film. That limitation is intentional for the first zero-credit, reproducible test.
+
+
+CI note: the renderer runs without a GPU. The npm setup skips ONNX Runtime's optional CUDA provider downloads and keeps the standard CPU runtime; HyperFrames' renderer itself does not require CUDA.
