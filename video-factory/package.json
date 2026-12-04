@@ -1,0 +1,14 @@
+{
+  "name": "brainlattice-video-factory",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "hyperframes lint . --json",
+    "render": "hyperframes render --output ../dist/BrainLattice-Volcano.mp4 --fps 24 --quality looks"
+  },
+  "devDependencies": {
+    "gsap": "^3.14.0",
+    "hyperframes": "0.7.85"
+  }
+}
