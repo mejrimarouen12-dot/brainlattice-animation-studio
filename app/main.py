@@ -59,17 +59,15 @@ async def require_studio_login(request, call_next):
  return RedirectResponse(url="/login",status_code=303)
 JOBS={}; LOCK=threading.Lock()
 NARRATION=[
-"What makes a volcano erupt? Come with Pip and look beneath Earth's surface.",
-'Deep underground, intense heat can melt rock. This melted rock is called magma. While it stays underground, it is magma, not lava.',
-"Magma can be less dense than the solid rock around it, so it slowly rises through cracks in Earth's crust.",
-'It can collect in an underground space called a magma chamber.',
-'Magma contains dissolved gases. As magma rises, pressure drops and gas bubbles grow, just like bubbles in fizzy soda.',
-'Growing gas bubbles push magma upward. Trapped gas can build pressure until magma breaks through the rock.',
-'When magma reaches the surface, we call it lava. Ash and hot gases may escape too, so people must stay far away.',
-'As lava cools, it becomes solid rock. Over many eruptions, these layers can build a volcano higher and higher.',
-'Now you know the secret: rising magma, expanding gas, and pressure can trigger an eruption. Follow BrainLattice for more discoveries!'
+"A volcano can look peaceful while pressure is building underneath. What is happening below the surface?",
+"Deep underground, melted rock is called magma. It can rise through cracks in Earth's crust.",
+"Magma may collect in an underground space called a magma chamber.",
+"As magma rises, dissolved gases form bubbles that grow as pressure drops, just like fizzy soda.",
+"Those expanding bubbles help push magma upward. Pressure can build until magma breaks through the rock.",
+"When magma reaches the surface, it is called lava. Ash and hot gases may escape too, so people must stay far away.",
+"As lava cools, it becomes solid rock. But why do some volcanoes explode while others ooze? Pip will investigate next."
 ]
-CAPTIONS=[(0,8,'What happens underneath a volcano?'),(8,17,'Melted underground rock is called MAGMA.'),(17,25,'Magma can slowly move upward.'),(25,33,'It may collect in a MAGMA CHAMBER.'),(33,42,'Dissolved gases form growing bubbles.'),(42,50,'Pressure can push magma toward the surface.'),(50,58,'At the surface, magma is called LAVA.'),(58,67,'Cooling lava hardens into new rock.'),(67,72,'Follow BrainLattice for more adventures!')]
+CAPTIONS=[(0,8,'A peaceful mountain… with a powerful secret.'),(8,18,'Melted underground rock is called MAGMA.'),(18,26,'Magma can collect in a MAGMA CHAMBER.'),(26,38,'Gas bubbles grow as pressure drops.'),(38,50,'Expanding gas helps push magma upward.'),(50,61,'At the surface, magma becomes LAVA.'),(61,70,'Why do some volcanoes explode while others ooze?')]
 class Scene(BaseModel):
  prompt:str=Field(min_length=20,max_length=1800)
  seconds:int=Field(default=10,ge=4,le=12)
@@ -83,7 +81,7 @@ DEFAULT=Project(scenes=[
  Scene(prompt='Inside a huge underground magma chamber, gas bubbles expand inside glowing orange magma. The same Pip stands safely on a rocky ledge observing, expressive reaction, camera slowly pushes in, polished cinematic 3D family animation, no text.'),
  Scene(prompt='Magma rises inside the volcano conduit, gas bubbles grow larger and pressure builds. Same Pip runs toward a safe tunnel as small rocks tremble, dynamic tracking camera, child-friendly cinematic 3D animation, no text.'),
  Scene(prompt='A volcano erupts in a spectacular distant wide shot, glowing lava fountains and ash plume against twilight sky. Same Pip watches from a protected hill, dramatic camera pullback, cinematic family 3D animation, no text.'),
- Scene(prompt='After the eruption, lava cools into dark new rock under a beautiful sunrise. The same Pip explores safely, smiles and waves goodbye, gentle crane shot, uplifting cinematic family 3D animated film, no text.')
+ Scene(prompt='After the eruption, lava cools into dark new rock under a beautiful sunrise. The same Pip explores safely and discovers a mysterious pattern of cracks glowing beneath the new rock, curious expression, camera pushes toward the clue to set up the next episode, cinematic family 3D animated film, no text.')
 ])
 def headers():
  key=os.getenv('AGNES_API_KEY','').strip()
