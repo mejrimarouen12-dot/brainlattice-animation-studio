@@ -1,0 +1,98 @@
+name: BrainLattice Episode 001
+
+on:
+  push:
+    branches:
+      - video-factory
+    paths:
+      - "video-factory/**"
+      - ".github/workflows/brainlattice-video.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: brainlattice-episode-001
+  cancel-in-progress: false
+
+jobs:
+  render:
+    name: Build and validate the 70-second MP4
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: video-factory
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install FFmpeg and fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
+
+      - name: Install pinned HyperFrames and GSAP
+        run: npm install --no-audit --no-fund
+
+      - name: Install free voice and score dependencies
+        run: python -m pip install --upgrade pip numpy edge-tts
+
+      - name: Generate alternating character voices, captions and score
+        run: python scripts/generate_audio.py
+
+      - name: Prepare the pinned headless Chrome browser
+        run: npx hyperframes browser ensure
+
+      - name: Lint the composition
+        run: npx hyperframes lint . --json
+
+      - name: Check browser runtime and composition
+        run: npx hyperframes check . --json
+
+      - name: Capture review frames
+        run: |
+          mkdir -p ../dist/previews
+          npx hyperframes snapshot . --at 2,12,22,32,42,52,62 --output ../dist/previews
+
+      - name: Render the vertical MP4
+        run: npx hyperframes render --output ../dist/BrainLattice-Volcano.mp4 --fps 24 --quality high --workers 2
+
+      - name: Validate the final MP4 and subtitles
+        run: python scripts/validate_render.py ../dist/BrainLattice-Volcano.mp4
+
+      - name: Upload the validated production artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BrainLattice-Episode-001
+          path: |
+            dist/BrainLattice-Volcano.mp4
+            video-factory/assets/captions.srt
+            dist/previews/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish a downloadable GitHub Release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="brainlattice-episode-001-$(date -u +%Y%m%d-%H%M%S)"
+          gh release create "$TAG" \
+            "../dist/BrainLattice-Volcano.mp4" \
+            "assets/captions.srt" \
+            --title "BrainLattice — Why Do Volcanoes Erupt?" \
+            --notes "70-second English vertical episode. H.264 1080×1920 at 24 fps, two alternating character voices, original synthesized score and captions. No paid video API and no automatic social publishing."
