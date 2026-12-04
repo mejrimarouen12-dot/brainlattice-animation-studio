@@ -58,7 +58,7 @@ async def require_studio_login(request, call_next):
  return RedirectResponse(url="/login",status_code=303)
 JOBS={}; LOCK=threading.Lock()
 NARRATION=[
-'What makes a volcano erupt? Come with Pip and look beneath Earth's surface.',
+"What makes a volcano erupt? Come with Pip and look beneath Earth's surface.",
 'Deep underground, intense heat can melt rock. This melted rock is called magma. While it stays underground, it is magma, not lava.',
 'Magma can be less dense than the solid rock around it, so it slowly rises through cracks in Earths crust.',
 'It can collect in an underground space called a magma chamber.',
