@@ -45,7 +45,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 </section>
 <aside>
 <h2>Production controls</h2>
-<p>This is a scene-building engine, not a finished episode. Import a licensed rigged character to replace the procedural stand-in. Nothing is published automatically.</p>
+<p>This is a scene-building engine, not a finished episode. A rigged animated fox base loads automatically; Pip accessories are layered on top. Nothing is published automatically.</p>
 <h3>Character asset</h3>
 <div class="field"><label>Import GLB / GLTF character</label><input id="modelFile" type="file" accept=".glb,.gltf"></div>
 <div class="field"><label>Character scale</label><input id="scale" type="range" min=".5" max="2.5" step=".05" value="1"></div>
@@ -61,7 +61,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 <div class="stat"><span>Output stage</span><b>720 × 1280 · 9:16</b></div>
 <div class="stat"><span>Scene duration</span><b>60 seconds</b></div>
 <div class="stat"><span>Export format</span><b>WebM + ambient audio</b></div><div class="stat"><span>Narration</span><b>Not included yet</b></div>
-<div class="stat"><span>Imported rig</span><b id="rigStatus">Not loaded</b></div>
+<div class="stat"><span>Character rig</span><b id="rigStatus">Loading default fox…</b></div><p>Base model: PixelMannen; rig and animation: tomkranis; glTF conversion: AsoboStudio / scurest. CC BY 4.0 for rigging and conversion.</p>
 <div id="status">Initializing scene…</div>
 </aside>
 </main>
@@ -73,7 +73,7 @@ import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples
 import {GLTFLoader} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 const $=id=>document.getElementById(id), viewport=$('viewport');
 const W=720,H=1280, duration=60;
-let scene,camera,renderer,controls,clock=new THREE.Clock(),elapsed=0,playing=false,recording=false,recorder=null,chunks=[],videoBlob=null,mixer=null,actions=[],activeModel=null,procedural=null,lightsOn=true,audioCtx=null,master=null,audioCapture=null,ambienceGain=null,noiseGain=null;
+let scene,camera,renderer,controls,clock=new THREE.Clock(),elapsed=0,playing=false,recording=false,recorder=null,chunks=[],videoBlob=null,mixer=null,actions=[],activeModel=null,procedural=null,lightsOn=true,audioCtx=null,master=null,audioCapture=null,ambienceGain=null,noiseGain=null,rigFit=null;
 const mat=(color,roughness=.72,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
 function mesh(g,m,parent,x=0,y=0,z=0){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o}
 function sphere(parent,m,p,s){const o=mesh(new THREE.SphereGeometry(1,32,24),m,parent,...p);o.scale.set(...s);return o}
@@ -88,7 +88,7 @@ function init(){
  const rim=new THREE.PointLight(0xff6428,65,22,2);rim.position.set(2,4,-5);scene.add(rim);
  const fill=new THREE.PointLight(0x7ba8ff,22,18,2);fill.position.set(-6,4,5);scene.add(fill);
  scene.userData.lights=[key,rim,fill];
- buildEnvironment();procedural=buildPip();scene.add(procedural);
+ buildEnvironment();procedural=buildPip();scene.add(procedural);procedural.visible=false;loadDefaultCharacter();
  window.addEventListener('resize',resize);resize();animate();$('status').textContent='Scene ready. Import a rigged character or preview the procedural stand-in.';
 }
 function buildEnvironment(){
@@ -158,16 +158,57 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
  const t=elapsed;for(const s of scene.userData.smoke||[]){const p=s.userData.phase;s.position.y=7+p*.38+Math.sin(t*.35+p)*.2;s.position.x=Math.sin(t*.25+p)*1.1}
  const emb=scene.userData.embers;if(emb){const a=emb.geometry.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)+dt*(.35+(i%7)*.08);if(y>11)y=-.2;a.setY(i,y)}a.needsUpdate=true}
  if(mixer)mixer.update(dt);controls.update();renderer.render(scene,camera)}
-async function importModel(file){$('status').textContent='Loading character asset…';const url=URL.createObjectURL(file);new GLTFLoader().load(url,gltf=>{if(activeModel)scene.remove(activeModel);activeModel=gltf.scene;activeModel.position.set(-1.25,0,1.5);activeModel.scale.setScalar(Number($('scale').value));activeModel.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material)o.material.needsUpdate=true}});scene.add(activeModel);if(procedural)procedural.visible=false;mixer=gltf.animations.length?new THREE.AnimationMixer(activeModel):null;actions=[];$('clip').innerHTML='<option value="-1">No imported animation</option>';gltf.animations.forEach((a,i)=>{actions.push(mixer.clipAction(a));$('clip').add(new Option(a.name||'Animation '+(i+1),i))});$('rigStatus').textContent=gltf.animations.length?gltf.animations.length+' clips':'Model loaded';$('assetState').textContent='IMPORTED 3D ASSET';$('status').textContent='Model loaded. Check scale, pose and animation before production.';URL.revokeObjectURL(url)},undefined,e=>{$('status').textContent='Model import failed: '+e.message;URL.revokeObjectURL(url)})}
+function addPipAccessories(model,box,size){
+ const h=size.y, front=box.max.z, back=box.min.z, low=box.min.y;
+ const gold=new THREE.MeshStandardMaterial({color:0xb87931,metalness:.55,roughness:.32});
+ const glass=new THREE.MeshStandardMaterial({color:0x6a929c,metalness:.25,roughness:.2,transparent:true,opacity:.78});
+ const teal=mat('#167e83'),strap=mat('#e5b56e');
+ const kit=new THREE.Group();kit.name='Pip signature accessories';
+ const gy=low+h*.84,gz=front+h*.025,rx=h*.075;
+ for(const s of [-1,1]){
+  const rim=mesh(new THREE.TorusGeometry(rx,.018*h,10,28),gold,kit,s*h*.09,gy,gz);
+  const lens=mesh(new THREE.CircleGeometry(rx*.82,28),glass,kit,s*h*.09,gy,gz+.012*h);
+  const bridge=mesh(new THREE.BoxGeometry(h*.055,h*.018,h*.025),gold,kit,0,gy,gz+.01*h);
+ }
+ const pack=mesh(new THREE.BoxGeometry(h*.27,h*.32,h*.16),teal,kit,0,low+h*.48,back-h*.035);
+ pack.rotation.x=-.08;
+ const left=mesh(new THREE.BoxGeometry(h*.045,h*.4,h*.035),strap,kit,-h*.12,low+h*.48,front-h*.25);
+ const right=mesh(new THREE.BoxGeometry(h*.045,h*.4,h*.035),strap,kit,h*.12,low+h*.48,front-h*.25);
+ model.add(kit);
+}
+function fitRiggedFox(gltf,label){
+ if(activeModel)scene.remove(activeModel);
+ activeModel=gltf.scene;
+ const rawBox=new THREE.Box3().setFromObject(activeModel),rawSize=rawBox.getSize(new THREE.Vector3()),rawCenter=rawBox.getCenter(new THREE.Vector3());
+ if(!rawSize.y||!Number.isFinite(rawSize.y))throw new Error('Character model has invalid dimensions');
+ const scale=3.35/rawSize.y;rigFit={scale,center:rawCenter.clone(),minY:rawBox.min.y};activeModel.scale.setScalar(scale);
+ activeModel.position.set(-1.25-rawCenter.x*scale,-rawBox.min.y*scale,1.5-rawCenter.z*scale);
+ activeModel.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material)o.material.needsUpdate=true}});
+ addPipAccessories(activeModel,rawBox,rawSize);
+ scene.add(activeModel);if(procedural)procedural.visible=false;
+ mixer=gltf.animations.length?new THREE.AnimationMixer(activeModel):null;actions=[];
+ $('clip').innerHTML='';
+ if(gltf.animations.length){gltf.animations.forEach((a,i)=>{actions.push(mixer.clipAction(a));$('clip').add(new Option(a.name||'Animation '+(i+1),i))});$('clip').value='0';actions[0].play()}
+ else $('clip').add(new Option('No imported animation','-1'));
+ $('scale').value='1';$('rigStatus').textContent=gltf.animations.length+' animation clips';
+ $('assetState').textContent='RIGGED FOX + PIP KIT';
+ $('status').textContent=label+' loaded with rigged motion and Pip accessories.';
+}
+function loadDefaultCharacter(){
+ const url='https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Fox/glTF-Binary/Fox.glb';
+ new GLTFLoader().load(url,gltf=>{try{fitRiggedFox(gltf,'Default animated fox')}catch(e){$('status').textContent='Default fox setup failed: '+e.message;procedural.visible=true}},undefined,e=>{$('rigStatus').textContent='Fallback character';$('status').textContent='Could not load default fox model. Procedural fallback is active.';procedural.visible=true});
+}
+async function importModel(file){$('status').textContent='Loading character asset…';const url=URL.createObjectURL(file);new GLTFLoader().load(url,gltf=>{try{fitRiggedFox(gltf,'Imported character')}catch(e){$('status').textContent='Model setup failed: '+e.message}finally{URL.revokeObjectURL(url)}},undefined,e=>{$('status').textContent='Model import failed: '+e.message;URL.revokeObjectURL(url)})}
+
 function startRecord(){if(!renderer.domElement.captureStream||!window.MediaRecorder){$('status').textContent='This browser does not support WebM capture.';return}audioStart();audioCtx?.resume();chunks=[];const stream=renderer.domElement.captureStream(30);if(audioCapture)audioCapture.stream.getAudioTracks().forEach(track=>stream.addTrack(track));recorder=new MediaRecorder(stream,{mimeType:MediaRecorder.isTypeSupported('video/webm;codecs=vp9')?'video/webm;codecs=vp9':'video/webm'});recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{videoBlob=new Blob(chunks,{type:'video/webm'});$('download').disabled=false;$('status').textContent='Preview captured with generated ambient sound. No narration; this is WebM, not a validated final MP4.'};recorder.start(1000);recording=true;playing=true;setTime(0);$('busy').style.display='grid'}
 function finishRecord(){recording=false;playing=false;if(recorder&&recorder.state!=='inactive')recorder.stop();$('busy').style.display='none'}
 $('modelFile').addEventListener('change',e=>{if(e.target.files[0])importModel(e.target.files[0])});
-$('scale').addEventListener('input',e=>{if(activeModel)activeModel.scale.setScalar(Number(e.target.value))});
+$('scale').addEventListener('input',e=>{if(activeModel&&rigFit){const s=rigFit.scale*Number(e.target.value);activeModel.scale.setScalar(s);activeModel.position.set(-1.25-rigFit.center.x*s,-rigFit.minY*s,1.5-rigFit.center.z*s)}});
 $('clip').addEventListener('change',e=>{actions.forEach(a=>a.stop());if(actions[Number(e.target.value)])actions[Number(e.target.value)].reset().play()});
 $('cameraMode').addEventListener('change',()=>updateStory());$('language').addEventListener('change',()=>updateStory());
 $('play').onclick=()=>{playing=true;audioStart();audioCtx?.resume()};$('pause').onclick=()=>playing=false;$('stop').onclick=()=>{playing=false;if(recording)finishRecord()};$('restart').onclick=()=>{setTime(0);playing=false};$('playhead').oninput=e=>{playing=false;setTime(Number(e.target.value))};
 $('record').onclick=startRecord;$('download').onclick=()=>{if(!videoBlob)return;const a=document.createElement('a');a.href=URL.createObjectURL(videoBlob);a.download='brainlattice-pip-preview.webm';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)};
-$('reset').onclick=()=>{if(activeModel){scene.remove(activeModel);activeModel=null;procedural.visible=true;$('assetState').textContent='PROCEDURAL CHARACTER';$('rigStatus').textContent='Not loaded'}setTime(0);camera.position.set(7,5.8,13);controls.target.set(0,2.5,0);$('status').textContent='Scene reset.'};
+$('reset').onclick=()=>{if(activeModel){scene.remove(activeModel);activeModel=null;rigFit=null;procedural.visible=true;$('assetState').textContent='PROCEDURAL CHARACTER';$('rigStatus').textContent='Not loaded'}setTime(0);camera.position.set(7,5.8,13);controls.target.set(0,2.5,0);$('status').textContent='Scene reset.'};
 $('lights').onclick=()=>{lightsOn=!lightsOn;scene.userData.lights.forEach(l=>l.visible=lightsOn);$('lights').textContent='Cinematic lights: '+(lightsOn?'ON':'OFF')};
 try{init()}catch(e){$('status').textContent='Engine initialization error: '+e.message}
 </script>
