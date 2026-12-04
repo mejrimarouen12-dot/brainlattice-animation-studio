@@ -12,7 +12,7 @@ header{display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px
 .brand{font-weight:800;letter-spacing:.04em}.brand span{color:var(--gold)}.tag{color:var(--muted);font-size:11px}
 main{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 310px}
 #viewport{position:relative;min-width:0;min-height:0;background:radial-gradient(ellipse at 50% 40%,#263449,#080d16 75%);overflow:hidden}
-#viewport canvas{display:block;width:100%;height:100%}
+#viewport canvas{display:block;width:100%;height:100%;touch-action:none}
 #hud{position:absolute;left:16px;top:14px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
 .pill{padding:7px 10px;border:1px solid #ffffff22;border-radius:99px;background:#08111dcc;color:#dbe9fa;font-size:11px;backdrop-filter:blur(8px)}
 #hint{position:absolute;bottom:14px;left:16px;color:#b8c8dc;background:#08111dbb;padding:8px 11px;border-radius:8px;font-size:11px}
@@ -39,7 +39,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 <header><div class="brand">BRAIN<span>LATTICE</span> / PIP STUDIO</div><div class="tag">PRIVATE 3D SCENE ENGINE · EXPERIMENTAL BUILD 01</div><div style="margin-left:auto" class="tag">LOCAL PREVIEW · NO AUTO-PUBLISH</div></header>
 <main>
 <section id="viewport">
-<div id="hud"><span class="pill">9:16 CINEMATIC STAGE</span><span class="pill">VOLCANO SEQUENCE · 60s</span><span class="pill" id="assetState">PROCEDURAL CHARACTER</span></div>
+<div id="hud"><span class="pill">9:16 CINEMATIC STAGE</span><span class="pill">VOLCANO SEQUENCE · 70s</span><span class="pill" id="assetState">PROCEDURAL CHARACTER</span></div>
 <div id="caption"></div><div id="hint">Drag to orbit · Pinch / wheel to zoom · Import a rigged GLB/GLTF to replace the prototype character</div>
 <div id="busy">RECORDING CINEMATIC PREVIEW…</div>
 </section>
@@ -56,23 +56,23 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 <div class="field"><label>Atmosphere</label><select id="atmos"><option value="cinematic">Volcanic haze</option><option value="clear">Clear air</option><option value="embers">Heavy embers</option></select></div>
 <div class="field"><label>Subtitle language</label><select id="language"><option>English</option><option>French</option><option>Arabic</option></select></div>
 <h3>Export preview</h3>
-<div class="row"><button id="play" class="primary">Play 60s scene</button><button id="record">Record WebM</button></div>
-<div class="row" style="margin-top:8px"><button id="stop">Stop</button><button id="download" disabled>Download video</button></div>
+<div class="row"><button id="play" class="primary">Play 70s scene</button><button id="record">Record WebM</button></div>
+<div class="row" style="margin-top:8px"><button id="stop">Stop</button><button id="download" disabled>Download video</button></div><div class="row" style="margin-top:8px"><button id="subtitles">Download SRT subtitles</button></div>
 <div class="stat"><span>Output stage</span><b>720 × 1280 · 9:16</b></div>
-<div class="stat"><span>Scene duration</span><b>60 seconds</b></div>
+<div class="stat"><span>Scene duration</span><b>70 seconds</b></div>
 <div class="stat"><span>Export format</span><b>WebM + ambient audio</b></div><div class="stat"><span>Narration</span><b>Not included yet</b></div>
 <div class="stat"><span>Character rig</span><b id="rigStatus">Loading default fox…</b></div><p>Base model: PixelMannen; rig and animation: tomkranis; glTF conversion: AsoboStudio / scurest. CC BY 4.0 for rigging and conversion.</p>
 <div id="status">Initializing scene…</div>
 </aside>
 </main>
-<div id="timeline"><div class="time" id="clock">00:00 / 01:00</div><input id="playhead" type="range" min="0" max="60" step=".1" value="0"><div class="row" style="max-width:220px"><button id="pause">Pause</button><button id="restart">Restart</button></div></div>
+<div id="timeline"><div class="time" id="clock">00:00 / 01:00</div><input id="playhead" type="range" min="0" max="70" step=".1" value="0"><div class="row" style="max-width:220px"><button id="pause">Pause</button><button id="restart">Restart</button></div></div>
 </div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
 import {GLTFLoader} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 const $=id=>document.getElementById(id), viewport=$('viewport');
-const W=720,H=1280, duration=60;
+const W=720,H=1280, duration=70;
 let scene,camera,renderer,controls,clock=new THREE.Clock(),elapsed=0,playing=false,recording=false,recorder=null,chunks=[],videoBlob=null,mixer=null,actions=[],activeModel=null,procedural=null,lightsOn=true,audioCtx=null,master=null,audioCapture=null,ambienceGain=null,noiseGain=null,rigFit=null;
 const mat=(color,roughness=.72,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
 function mesh(g,m,parent,x=0,y=0,z=0){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o}
@@ -82,7 +82,7 @@ function init(){
  scene=new THREE.Scene();scene.background=new THREE.Color('#101a29');scene.fog=new THREE.FogExp2('#172333',.022);
  camera=new THREE.PerspectiveCamera(34,9/16,.1,100);camera.position.set(7,5.8,13);
  renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true});renderer.setPixelRatio(1);renderer.setSize(W,H,false);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;viewport.prepend(renderer.domElement);
- controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,2.5,0);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.48;controls.minDistance=5;controls.maxDistance=24;
+ controls=new OrbitControls(camera,renderer.domElement);controls.touches.ONE=THREE.TOUCH.ROTATE;controls.touches.TWO=THREE.TOUCH.DOLLY_PAN;controls.target.set(0,2.5,0);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.48;controls.minDistance=5;controls.maxDistance=24;
  scene.add(new THREE.HemisphereLight(0x9eb8d7,0x27140d,1.7));
  const key=new THREE.DirectionalLight(0xffd6a0,3.3);key.position.set(-5,10,7);key.castShadow=true;key.shadow.mapSize.set(2048,2048);scene.add(key);
  const rim=new THREE.PointLight(0xff6428,65,22,2);rim.position.set(2,4,-5);scene.add(rim);
@@ -142,9 +142,9 @@ function buildPip(){
  root.userData={body,head,arms,legs,tail};root.scale.setScalar(.92);root.position.set(-1.25,0,1.5);root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});return root;
 }
 function resize(){if(!renderer)return;const w=viewport.clientWidth,h=viewport.clientHeight;const scale=Math.min(w/W,h/H);renderer.domElement.style.width=(W*scale)+'px';renderer.domElement.style.height=(H*scale)+'px';renderer.domElement.style.position='absolute';renderer.domElement.style.left=((w-W*scale)/2)+'px';renderer.domElement.style.top=((h-H*scale)/2)+'px'}
-function setTime(t){elapsed=Math.max(0,Math.min(duration,t));$('playhead').value=elapsed;$('clock').textContent=fmt(elapsed)+' / 01:00';updateStory()}
+function setTime(t){elapsed=Math.max(0,Math.min(duration,t));$('playhead').value=elapsed;$('clock').textContent=fmt(elapsed)+' / 01:10';updateStory()}
 function fmt(t){return String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0')}
-const captions={English:[[0,8,'Pip discovers a mountain that should never be this quiet.'],[8,17,'Deep underground, heat is building pressure.'],[17,27,'Magma rises through cracks in the Earth.'],[27,37,'Gas expands. The mountain begins to tremble.'],[37,47,'The pressure finally finds a way out!'],[47,55,'An eruption sends ash and glowing rock into the sky.'],[55,60,'And this is how a volcano erupts.']],French:[[0,8,'Pip découvre une montagne beaucoup trop silencieuse.'],[8,17,'Sous terre, la chaleur fait monter la pression.'],[17,27,'Le magma remonte dans les fissures de la Terre.'],[27,37,'Les gaz se dilatent. La montagne tremble.'],[37,47,'La pression finit par trouver une sortie !'],[47,55,'Une éruption projette cendres et roches brûlantes.'],[55,60,'Voilà comment un volcan entre en éruption.']],Arabic:[[0,8,'يكتشف Pip جبلاً يخيّم عليه صمت غريب.'],[8,17,'في الأعماق، تتراكم الحرارة ويرتفع الضغط.'],[17,27,'تصعد الصهارة عبر شقوق الأرض.'],[27,37,'تتمدّد الغازات ويبدأ الجبل بالاهتزاز.'],[37,47,'وأخيراً يجد الضغط طريقه إلى الخارج!'],[47,55,'يقذف الثوران الرماد والصخور المتوهجة إلى السماء.'],[55,60,'وهكذا يحدث ثوران البركان.']]};
+const captions={English:[[0,10,'Pip discovers a mountain that should never be this quiet.'],[10,20,'Deep underground, heat is building pressure.'],[20,30,'Magma rises through cracks in the Earth.'],[30,40,'Gas expands. The mountain begins to tremble.'],[40,50,'The pressure finally finds a way out!'],[50,60,'An eruption sends ash and glowing rock into the sky.'],[60,70,'And this is how a volcano erupts.']],French:[[0,10,'Pip découvre une montagne beaucoup trop silencieuse.'],[10,20,'Sous terre, la chaleur fait monter la pression.'],[20,30,'Le magma remonte dans les fissures de la Terre.'],[30,40,'Les gaz se dilatent. La montagne tremble.'],[40,50,'La pression finit par trouver une sortie !'],[50,60,'Une éruption projette cendres et roches brûlantes.'],[60,70,'Voilà comment un volcan entre en éruption.']],Arabic:[[0,10,'يكتشف Pip جبلاً يخيّم عليه صمت غريب.'],[10,20,'في الأعماق، تتراكم الحرارة ويرتفع الضغط.'],[20,30,'تصعد الصهارة عبر شقوق الأرض.'],[30,40,'تتمدّد الغازات ويبدأ الجبل بالاهتزاز.'],[40,50,'وأخيراً يجد الضغط طريقه إلى الخارج!'],[50,60,'يقذف الثوران الرماد والصخور المتوهجة إلى السماء.'],[60,70,'وهكذا يحدث ثوران البركان.']]};
 function updateStory(){const t=elapsed, u=procedural?.userData;if(u){u.body.position.y=1.65+Math.sin(t*2.1)*.045;u.head.rotation.y=Math.sin(t*.65)*.12;u.head.rotation.x=Math.sin(t*.8)*.035;u.arms[0].rotation.z=.12+Math.sin(t*2)*.12;u.arms[1].rotation.z=-.12-Math.sin(t*2)*.12;u.legs[0].rotation.x=Math.sin(t*2.4)*.04;u.legs[1].rotation.x=-Math.sin(t*2.4)*.04;u.tail.rotation.y=Math.sin(t*1.5)*.18;u.tail.rotation.x=Math.sin(t*1.2)*.08}
  const lang=$('language').value;const beat=(captions[lang]||captions.English).find(c=>t>=c[0]&&t<c[1]);$('caption').textContent=beat?beat[2]:'';$('caption').dir=lang==='Arabic'?'rtl':'ltr';const mode=$('cameraMode').value;
  if(mode==='story'){const k=t/60;camera.position.set(7-2.5*k,5.8-1.1*k,13-2.5*k);controls.target.set(-.4+Math.sin(k*4)*.35,2.4+Math.sin(k*3)*.35,-1)}
@@ -200,14 +200,14 @@ function loadDefaultCharacter(){
 }
 async function importModel(file){$('status').textContent='Loading character asset…';const url=URL.createObjectURL(file);new GLTFLoader().load(url,gltf=>{try{fitRiggedFox(gltf,'Imported character')}catch(e){$('status').textContent='Model setup failed: '+e.message}finally{URL.revokeObjectURL(url)}},undefined,e=>{$('status').textContent='Model import failed: '+e.message;URL.revokeObjectURL(url)})}
 
-function startRecord(){if(!renderer.domElement.captureStream||!window.MediaRecorder){$('status').textContent='This browser does not support WebM capture.';return}audioStart();audioCtx?.resume();chunks=[];const stream=renderer.domElement.captureStream(30);if(audioCapture)audioCapture.stream.getAudioTracks().forEach(track=>stream.addTrack(track));recorder=new MediaRecorder(stream,{mimeType:MediaRecorder.isTypeSupported('video/webm;codecs=vp9')?'video/webm;codecs=vp9':'video/webm'});recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{videoBlob=new Blob(chunks,{type:'video/webm'});$('download').disabled=false;$('status').textContent='Preview captured with generated ambient sound. No narration; this is WebM, not a validated final MP4.'};recorder.start(1000);recording=true;playing=true;setTime(0);$('busy').style.display='grid'}
+function srtTime(seconds){const ms=Math.round(seconds*1000),h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000),sec=Math.floor(ms%60000/1000),frac=ms%1000;return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0')+','+String(frac).padStart(3,'0')}\nfunction downloadSrt(){const lang=$('language').value,rows=captions[lang]||captions.English;const body=rows.map((c,i)=>(i+1)+'\\n'+srtTime(c[0])+' --> '+srtTime(c[1])+'\\n'+c[2]).join('\\n\\n')+'\\n';const blob=new Blob([body],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='brainlattice-pip-'+lang.toLowerCase()+'.srt';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);$('status').textContent='Subtitle file exported for '+lang+'.'}\nfunction startRecord(){if(!renderer.domElement.captureStream||!window.MediaRecorder){$('status').textContent='This browser does not support video capture. Try an updated Chrome browser.';return}audioStart();audioCtx?.resume();chunks=[];const stream=renderer.domElement.captureStream(30);if(audioCapture)audioCapture.stream.getAudioTracks().forEach(track=>stream.addTrack(track));const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));if(!mime){$('status').textContent='No supported WebM encoder was found in this browser.';return}recorder=new MediaRecorder(stream,{mimeType:mime});recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{videoBlob=new Blob(chunks,{type:'video/webm'});$('download').disabled=false;$('status').textContent='Preview captured with generated ambient sound. No narration; this is WebM, not a validated final MP4.'};recorder.start(1000);recording=true;playing=true;setTime(0);$('busy').style.display='grid'}
 function finishRecord(){recording=false;playing=false;if(recorder&&recorder.state!=='inactive')recorder.stop();$('busy').style.display='none'}
 $('modelFile').addEventListener('change',e=>{if(e.target.files[0])importModel(e.target.files[0])});
 $('scale').addEventListener('input',e=>{if(activeModel&&rigFit){const s=rigFit.scale*Number(e.target.value);activeModel.scale.setScalar(s);activeModel.position.set(-1.25-rigFit.center.x*s,-rigFit.minY*s,1.5-rigFit.center.z*s)}});
 $('clip').addEventListener('change',e=>{actions.forEach(a=>a.stop());if(actions[Number(e.target.value)])actions[Number(e.target.value)].reset().play()});
 $('cameraMode').addEventListener('change',()=>updateStory());$('language').addEventListener('change',()=>updateStory());
 $('play').onclick=()=>{playing=true;audioStart();audioCtx?.resume()};$('pause').onclick=()=>playing=false;$('stop').onclick=()=>{playing=false;if(recording)finishRecord()};$('restart').onclick=()=>{setTime(0);playing=false};$('playhead').oninput=e=>{playing=false;setTime(Number(e.target.value))};
-$('record').onclick=startRecord;$('download').onclick=()=>{if(!videoBlob)return;const a=document.createElement('a');a.href=URL.createObjectURL(videoBlob);a.download='brainlattice-pip-preview.webm';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)};
+$('record').onclick=startRecord;$('subtitles').onclick=downloadSrt;$('download').onclick=()=>{if(!videoBlob)return;const a=document.createElement('a');a.href=URL.createObjectURL(videoBlob);a.download='brainlattice-pip-preview.webm';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)};
 $('reset').onclick=()=>{if(activeModel){scene.remove(activeModel);activeModel=null;rigFit=null;procedural.visible=true;$('assetState').textContent='PROCEDURAL CHARACTER';$('rigStatus').textContent='Not loaded'}setTime(0);camera.position.set(7,5.8,13);controls.target.set(0,2.5,0);$('status').textContent='Scene reset.'};
 $('lights').onclick=()=>{lightsOn=!lightsOn;scene.userData.lights.forEach(l=>l.visible=lightsOn);$('lights').textContent='Cinematic lights: '+(lightsOn?'ON':'OFF')};
 try{init()}catch(e){$('status').textContent='Engine initialization error: '+e.message}
