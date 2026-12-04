@@ -5,7 +5,7 @@
 <title>BrainLattice — Pip 3D Cinematic Prototype</title>
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090e19;color:#fff;font:14px system-ui}
-#stage{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
+#stage{position:fixed;inset:0;display:grid;place-items:center;background:#050912}#stage canvas{display:block;width:min(100vw,56.25vh);height:min(100vh,177.7778vw);max-width:100%;max-height:100%;aspect-ratio:9/16}
 .hud{position:fixed;inset:auto 12px 12px;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;pointer-events:none}
 button{pointer-events:auto;border:1px solid #6d849c;background:#17283c;color:#fff;padding:12px 16px;border-radius:12px;font-weight:700}
 button.primary{background:#e97838;border-color:#ffb071;color:#1b1420}button:disabled{opacity:.45}
@@ -18,13 +18,14 @@ button.primary{background:#e97838;border-color:#ffb071;color:#1b1420}button:disa
 <div id="hint">Real-time 3D scene · animated character · moving camera · procedural environment</div>
 <div class="hud"><button id="restart">Replay scene</button><button id="record" class="primary">Record 60-second preview</button></div>
 <script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js';
-
 const stage=document.querySelector('#stage'), status=document.querySelector('#status');
+let THREE;
+try { THREE=await import('https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js'); }
+catch(error){status.textContent='3D engine could not load. Check your internet connection and reload.';document.querySelector('#hint').textContent=String(error).slice(0,180);throw error;}
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0x111b30); scene.fog=new THREE.FogExp2(0x111b30,.018);
-const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,180); camera.position.set(0,5,17);
+const camera=new THREE.PerspectiveCamera(42,9/16,.1,180); camera.position.set(0,5,17);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.6)); renderer.setSize(innerWidth,innerHeight); renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.setPixelRatio(1); renderer.setSize(720,1280,false); renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.18; stage.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0x9db9e8,0x382333,2.0));
 const key=new THREE.DirectionalLight(0xffd0a0,3.2); key.position.set(-7,12,8); key.castShadow=true; key.shadow.mapSize.set(1024,1024); scene.add(key);
@@ -67,16 +68,17 @@ const arms=[];for(const s of [-1,1]){const arm=blob(pip,new THREE.CapsuleGeometr
 const emberGeo=new THREE.BufferGeometry(), emberCount=150, emberPos=new Float32Array(emberCount*3);
 for(let i=0;i<emberCount;i++){emberPos[i*3]=(Math.random()-.5)*18;emberPos[i*3+1]=Math.random()*10;emberPos[i*3+2]=-12+Math.random()*16}
 emberGeo.setAttribute('position',new THREE.BufferAttribute(emberPos,3));const embers=new THREE.Points(emberGeo,new THREE.PointsMaterial({color:0xff9a50,size:.055,transparent:true,opacity:.8}));scene.add(embers);
-let start=performance.now(),recording=false,recorder=null,chunks=[];
+let start=performance.now(),recording=false,recorder=null,chunks=[],captureStream=null;
 function reset(){start=performance.now();pip.position.set(-2,0,2);status.textContent='PIP AND THE SLEEPING VOLCANO · SCENE 01'}
 document.querySelector('#restart').onclick=reset;
 document.querySelector('#record').onclick=()=>{
  if(!renderer.domElement.captureStream||!window.MediaRecorder){status.textContent='Recording is not supported by this browser';return}
  if(recording)return;
- chunks=[];const stream=renderer.domElement.captureStream(30);
+ chunks=[];captureStream=renderer.domElement.captureStream(30);
  const mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));
- recorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);
+ recorder=new MediaRecorder(captureStream,mime?{mimeType:mime}:undefined);
  recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+ recorder.onerror=()=>{status.textContent='Recording failed on this browser. Replay and try again.';recording=false;document.querySelector('#record').disabled=false};
  recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType||'video/webm'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='BrainLattice-Pip-3D-preview.webm';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);status.textContent='Preview recorded · inspect the downloaded video before approval'};
  recorder.start();recording=true;document.querySelector('#record').disabled=true;reset();status.textContent='RECORDING · 60-SECOND CINEMATIC TEST';setTimeout(()=>{if(recorder&&recorder.state==='recording'){recorder.stop();recording=false;document.querySelector('#record').disabled=false}},60000);
 };
@@ -101,7 +103,8 @@ function animate(now){
  const p=emberGeo.attributes.position;for(let i=0;i<emberCount;i++){p.array[i*3+1]+=.012+eruption*.045;if(p.array[i*3+1]>11)p.array[i*3+1]=0}p.needsUpdate=true;
  if(t<16)status.textContent='01 · A QUIET MOUNTAIN';else if(t<24)status.textContent='02 · PIP DISCOVERS THE GLOW';else if(t<44)status.textContent='03 · PRESSURE BUILDS';else if(t<54)status.textContent='04 · THE VOLCANO AWAKENS';else status.textContent='05 · A MYSTERY UNDER THE NEW ROCK';
  renderer.render(scene,camera);
+ if(recording&&t>=60&&recorder&&recorder.state==='recording'){recorder.stop();recording=false;document.querySelector('#record').disabled=false}
 }
 requestAnimationFrame(animate);
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+addEventListener('resize',()=>{camera.aspect=9/16;camera.updateProjectionMatrix()});
 </script></body></html>
