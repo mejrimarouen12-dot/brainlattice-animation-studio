@@ -73,7 +73,7 @@ import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples
 import {GLTFLoader} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 const $=id=>document.getElementById(id), viewport=$('viewport');
 const W=720,H=1280, duration=60;
-let scene,camera,renderer,controls,clock=new THREE.Clock(),elapsed=0,playing=false,recording=false,recorder=null,chunks=[],videoBlob=null,mixer=null,actions=[],activeModel=null,procedural=null,lightsOn=true,audioCtx=null,master=null,audioCapture=null,ambienceGain=null,noiseGain=null;
+let scene,camera,renderer,controls,clock=new THREE.Clock(),elapsed=0,playing=false,recording=false,recorder=null,chunks=[],videoBlob=null,mixer=null,actions=[],activeModel=null,procedural=null,lightsOn=true,audioCtx=null,master=null,audioCapture=null,ambienceGain=null,noiseGain=null,rigFit=null;
 const mat=(color,roughness=.72,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
 function mesh(g,m,parent,x=0,y=0,z=0){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o}
 function sphere(parent,m,p,s){const o=mesh(new THREE.SphereGeometry(1,32,24),m,parent,...p);o.scale.set(...s);return o}
@@ -181,7 +181,7 @@ function fitRiggedFox(gltf,label){
  activeModel=gltf.scene;
  const rawBox=new THREE.Box3().setFromObject(activeModel),rawSize=rawBox.getSize(new THREE.Vector3()),rawCenter=rawBox.getCenter(new THREE.Vector3());
  if(!rawSize.y||!Number.isFinite(rawSize.y))throw new Error('Character model has invalid dimensions');
- const scale=3.35/rawSize.y;activeModel.scale.setScalar(scale);
+ const scale=3.35/rawSize.y;rigFit={scale,center:rawCenter.clone(),minY:rawBox.min.y};activeModel.scale.setScalar(scale);
  activeModel.position.set(-1.25-rawCenter.x*scale,-rawBox.min.y*scale,1.5-rawCenter.z*scale);
  activeModel.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material)o.material.needsUpdate=true}});
  addPipAccessories(activeModel,rawBox,rawSize);
@@ -203,12 +203,12 @@ async function importModel(file){$('status').textContent='Loading character asse
 function startRecord(){if(!renderer.domElement.captureStream||!window.MediaRecorder){$('status').textContent='This browser does not support WebM capture.';return}audioStart();audioCtx?.resume();chunks=[];const stream=renderer.domElement.captureStream(30);if(audioCapture)audioCapture.stream.getAudioTracks().forEach(track=>stream.addTrack(track));recorder=new MediaRecorder(stream,{mimeType:MediaRecorder.isTypeSupported('video/webm;codecs=vp9')?'video/webm;codecs=vp9':'video/webm'});recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{videoBlob=new Blob(chunks,{type:'video/webm'});$('download').disabled=false;$('status').textContent='Preview captured with generated ambient sound. No narration; this is WebM, not a validated final MP4.'};recorder.start(1000);recording=true;playing=true;setTime(0);$('busy').style.display='grid'}
 function finishRecord(){recording=false;playing=false;if(recorder&&recorder.state!=='inactive')recorder.stop();$('busy').style.display='none'}
 $('modelFile').addEventListener('change',e=>{if(e.target.files[0])importModel(e.target.files[0])});
-$('scale').addEventListener('input',e=>{if(activeModel)activeModel.scale.setScalar(Number(e.target.value))});
+$('scale').addEventListener('input',e=>{if(activeModel&&rigFit){const s=rigFit.scale*Number(e.target.value);activeModel.scale.setScalar(s);activeModel.position.set(-1.25-rigFit.center.x*s,-rigFit.minY*s,1.5-rigFit.center.z*s)}});
 $('clip').addEventListener('change',e=>{actions.forEach(a=>a.stop());if(actions[Number(e.target.value)])actions[Number(e.target.value)].reset().play()});
 $('cameraMode').addEventListener('change',()=>updateStory());$('language').addEventListener('change',()=>updateStory());
 $('play').onclick=()=>{playing=true;audioStart();audioCtx?.resume()};$('pause').onclick=()=>playing=false;$('stop').onclick=()=>{playing=false;if(recording)finishRecord()};$('restart').onclick=()=>{setTime(0);playing=false};$('playhead').oninput=e=>{playing=false;setTime(Number(e.target.value))};
 $('record').onclick=startRecord;$('download').onclick=()=>{if(!videoBlob)return;const a=document.createElement('a');a.href=URL.createObjectURL(videoBlob);a.download='brainlattice-pip-preview.webm';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)};
-$('reset').onclick=()=>{if(activeModel){scene.remove(activeModel);activeModel=null;procedural.visible=true;$('assetState').textContent='PROCEDURAL CHARACTER';$('rigStatus').textContent='Not loaded'}setTime(0);camera.position.set(7,5.8,13);controls.target.set(0,2.5,0);$('status').textContent='Scene reset.'};
+$('reset').onclick=()=>{if(activeModel){scene.remove(activeModel);activeModel=null;rigFit=null;procedural.visible=true;$('assetState').textContent='PROCEDURAL CHARACTER';$('rigStatus').textContent='Not loaded'}setTime(0);camera.position.set(7,5.8,13);controls.target.set(0,2.5,0);$('status').textContent='Scene reset.'};
 $('lights').onclick=()=>{lightsOn=!lightsOn;scene.userData.lights.forEach(l=>l.visible=lightsOn);$('lights').textContent='Cinematic lights: '+(lightsOn?'ON':'OFF')};
 try{init()}catch(e){$('status').textContent='Engine initialization error: '+e.message}
 </script>
