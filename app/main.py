@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException, BackgroundTasks, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, RedirectResponse
 import base64, binascii, secrets
 from pydantic import BaseModel, Field
+from app.youtube_package import volcano_youtube_package
 
 ROOT=Path(__file__).resolve().parent.parent
 OUT=ROOT/'output'; OUT.mkdir(exist_ok=True)
@@ -233,6 +234,10 @@ def logout():
 def home():return (ROOT/'static/index.html').read_text(encoding='utf-8')
 @app.get('/api/health')
 def health():return {'ok':True,'ffmpeg':bool(shutil.which('ffmpeg')),'ffprobe':bool(shutil.which('ffprobe')),'edge_tts':bool(shutil.which('edge-tts')),'agnes_key_configured':bool(os.getenv('AGNES_API_KEY'))}
+@app.get('/api/projects/volcano/youtube-package')
+def volcano_package():
+ return volcano_youtube_package()
+
 @app.post('/api/projects/volcano')
 def create_volcano(background:BackgroundTasks):
  if not os.getenv('AGNES_API_KEY'):raise HTTPException(503,'Private Agnes API key is not configured on server')
