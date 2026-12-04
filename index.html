@@ -40,12 +40,12 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 <main>
 <section id="viewport">
 <div id="hud"><span class="pill">9:16 CINEMATIC STAGE</span><span class="pill">VOLCANO SEQUENCE · 70s</span><span class="pill" id="assetState">LOADING FOX BASE</span></div>
-<div id="caption"></div><div id="hint">Drag to orbit · Pinch / wheel to zoom · Import a rigged GLB/GLTF to replace the prototype character</div>
+<div id="caption"></div><div id="hint">Drag to orbit · Pinch / wheel to zoom · Original Pip mascot · expressive face and goggles</div>
 <div id="busy">RECORDING CINEMATIC PREVIEW…</div>
 </section>
 <aside>
 <h2>Production controls</h2>
-<p>This is a scene-building engine, not a finished episode. A rigged animated fox base loads automatically; Pip accessories are layered on top. Nothing is published automatically.</p>
+<p>This is a scene-building engine, not a finished episode. Original Pip mascot with visible eyes, muzzle, nose, smile, brows, ears and signature aviator goggles. Nothing is published automatically.</p>
 <h3>Character asset</h3>
 <div class="field"><label>Import GLB / GLTF character</label><input id="modelFile" type="file" accept=".glb,.gltf"></div>
 <div class="field"><label>Character scale</label><input id="scale" type="range" min=".5" max="2.5" step=".05" value="1"></div>
@@ -61,7 +61,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 <div class="stat"><span>Output stage</span><b>720 × 1280 · 9:16</b></div>
 <div class="stat"><span>Scene duration</span><b>70 seconds</b></div>
 <div class="stat"><span>Export format</span><b>WebM + ambient audio</b></div><div class="stat"><span>Narration</span><b>Not included yet</b></div>
-<div class="stat"><span>Character rig</span><b id="rigStatus">Loading default fox…</b></div><p>Base model: PixelMannen; rig and animation: tomkranis; glTF conversion: AsoboStudio / scurest. CC BY 4.0 for rigging and conversion.</p>
+<div class="stat"><span>Character rig</span><b id="rigStatus">Loading default fox…</b></div><p>Pip is built from original Three.js geometry in this preview. Facial expressions and idle motion are procedural.</p>
 <div id="status">Initializing scene…</div>
 </aside>
 </main>
@@ -88,7 +88,7 @@ function init(){
  const rim=new THREE.PointLight(0xff6428,65,22,2);rim.position.set(2,4,-5);scene.add(rim);
  const fill=new THREE.PointLight(0x7ba8ff,22,18,2);fill.position.set(-6,4,5);scene.add(fill);
  scene.userData.lights=[key,rim,fill];
- buildEnvironment();procedural=buildPip();scene.add(procedural);procedural.visible=false;loadDefaultCharacter();
+ buildEnvironment();procedural=buildPip();scene.add(procedural);procedural.visible=true;$('assetState').textContent='ORIGINAL PIP · EXPRESSIVE FACE';$('rigStatus').textContent='Procedural facial rig';$('status').textContent='Original Pip character loaded.';
  window.addEventListener('resize',resize);resize();animate();$('status').textContent='Scene ready. Import a rigged character or preview the procedural stand-in.';
 }
 function buildEnvironment(){
@@ -107,45 +107,32 @@ function buildEnvironment(){
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(positions,3));const points=new THREE.Points(geo,new THREE.PointsMaterial({color:0xff8a42,size:.055,transparent:true,opacity:.85}));points.userData.embers=true;scene.add(points);scene.userData.embers=points;
 }
 function buildPip(){
- const root=new THREE.Group();root.name='Pip procedural stand-in';
- const orange=mat('#d96a28'),cream=mat('#f3d6ae'),dark=mat('#3a2922'),teal=mat('#167e83'),black=mat('#15191d'),white=mat('#fff2dc'),gold=mat('#b87931',.35,.55);
- // torso and chest
- const body=new THREE.Group();root.add(body);body.position.y=1.65;
- sphere(body,orange,[0,0,0],[.72,.95,.48]);sphere(body,cream,[0,-.1,.39],[.48,.72,.15]);
- // backpack and straps
- sphere(body,teal,[0,.1,-.48],[.55,.72,.26]);
- capsule(body,mat('#e5b56e'),[-.46,.45,.25],[-.54,-.35,.25],.055);capsule(body,mat('#e5b56e'),[.46,.45,.25],[.54,-.35,.25],.055);
- // articulated legs and boots
- const legs=[];
- for(const side of [-1,1]){const hip=new THREE.Group();hip.position.set(side*.32,-.62,0);body.add(hip);capsule(hip,orange,[0,0,0],[0,-.58,.03],.19);sphere(hip,dark,[0,-.64,.12],[.25,.16,.34]);legs.push(hip)}
- // arms
- const arms=[];
- for(const side of [-1,1]){const arm=new THREE.Group();arm.position.set(side*.62,.45,0);body.add(arm);capsule(arm,orange,[0,0,0],[side*.16,-.52,.12],.16);sphere(arm,cream,[side*.16,-.56,.14],[.18,.16,.18]);arms.push(arm)}
- // head, cheeks, muzzle
- const head=new THREE.Group();head.position.set(0,1.05,.02);body.add(head);
- sphere(head,orange,[0,0,0],[.72,.65,.59]);sphere(head,cream,[0,-.34,.42],[.42,.24,.28]);
- // tapered fox muzzle and nose
- const muzzle=mesh(new THREE.ConeGeometry(.3,.72,32),cream,head,0,-.19,.67);muzzle.rotation.x=Math.PI/2;muzzle.rotation.z=Math.PI;
- sphere(head,black,[0,-.12,.94],[.13,.095,.12]);
+ const root=new THREE.Group();root.name='Pip — original expressive fox mascot';
+ const fur=mat('#e9782f'),furLight=mat('#f58b3d'),cream=mat('#fff0d6'),innerEar=mat('#bd6254'),noseMat=mat('#30242a',.3),mouthMat=mat('#57302c'),white=mat('#fffdf4'),iris=mat('#38a99d',.28),pupil=mat('#101b24',.16),brow=mat('#813e28'),teal=mat('#087f83'),tealLight=mat('#20a6a0'),leather=mat('#765039'),gold=mat('#e7b45c',.32,.62),glass=new THREE.MeshPhysicalMaterial({color:'#75c5d0',roughness:.12,metalness:.12,transparent:true,opacity:.48,clearcoat:1});
+ const body=new THREE.Group();root.add(body);body.position.y=1.62;sphere(body,fur,[0,0,0],[.66,.88,.47]);sphere(body,cream,[0,-.12,.405],[.43,.65,.105]);
+ const pack=new THREE.Group();pack.position.set(0,.12,-.43);body.add(pack);sphere(pack,teal,[0,0,0],[.48,.62,.28]);sphere(pack,tealLight,[0,.12,.24],[.34,.32,.045]);sphere(pack,gold,[0,.05,.29],[.055,.07,.035]);
+ for(const side of [-1,1])capsule(body,leather,[side*.43,.48,.22],[side*.48,-.38,.28],.055);
+ const legs=[],arms=[];
  for(const side of [-1,1]){
-  const ear=mesh(new THREE.ConeGeometry(.22,.62,24),orange,head,[side*.48,.55,-.02]);ear.rotation.z=-side*.22;
-  const inner=mesh(new THREE.ConeGeometry(.115,.4,20),mat('#a94d38'),head,[side*.48,.56,.12]);inner.rotation.z=-side*.22;
-  sphere(head,white,[side*.27,.04,.51],[.16,.21,.09]);sphere(head,black,[side*.27,.04,.59],[.075,.13,.055]);sphere(head,white,[side*.245,.1,.635],[.028,.04,.018]);
-  // goggles: brass rims, dark glass and strap
-  const ring=mesh(new THREE.TorusGeometry(.22,.055,12,36),gold,head,[side*.27,.36,.55]);sphere(head,mat('#6a8b96',.18,.25),[side*.27,.36,.53],[.18,.18,.045]);
+  const leg=new THREE.Group();leg.position.set(side*.28,-.62,.02);body.add(leg);capsule(leg,fur,[0,0,0],[0,-.5,.04],.17);sphere(leg,leather,[0,-.53,.12],[.23,.14,.31]);sphere(leg,cream,[0,-.5,.37],[.12,.07,.035]);legs.push(leg);
+  const arm=new THREE.Group();arm.position.set(side*.57,.42,.02);body.add(arm);capsule(arm,fur,[0,0,0],[side*.12,-.43,.13],.145);sphere(arm,cream,[side*.12,-.47,.16],[.16,.15,.15]);for(let f=0;f<3;f++)sphere(arm,cream,[side*.12+(f-1)*.07,-.56,.22],[.045,.07,.05]);arms.push(arm);
  }
- const strap=mesh(new THREE.TorusGeometry(.53,.045,10,48),dark,head,[0,.34,.05]);strap.scale.set(1.3,.85,1);strap.rotation.x=.25;
- // segmented expressive tail
- const tail=new THREE.Group();tail.position.set(0,-.12,-.45);body.add(tail);
- const t1=capsule(tail,orange,[0,0,0],[.3,-.28,-.62],.24);t1.rotation.z=-.45;
- const t2=sphere(tail,orange,[.43,-.38,-.8],[.38,.34,.62]);const tip=sphere(tail,cream,[.48,-.47,-1.2],[.28,.27,.28]);
- root.userData={body,head,arms,legs,tail};root.scale.setScalar(.92);root.position.set(-1.25,0,1.5);root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});return root;
+ const head=new THREE.Group();head.position.set(0,1.04,.06);body.add(head);sphere(head,fur,[0,0,0],[.73,.67,.59]);sphere(head,furLight,[-.48,-.2,.28],[.25,.27,.24]);sphere(head,furLight,[.48,-.2,.28],[.25,.27,.24]);
+ const tuft=mesh(new THREE.ConeGeometry(.19,.38,24),furLight,head,[0,.63,.04]);tuft.rotation.z=.12;
+ for(const side of [-1,1]){const ear=new THREE.Group();ear.position.set(side*.48,.48,-.015);ear.rotation.z=-side*.17;head.add(ear);const outer=mesh(new THREE.ConeGeometry(.235,.72,32),fur,ear,0,.27,0);outer.scale.set(1,1,.72);const inner=mesh(new THREE.ConeGeometry(.132,.49,28),innerEar,ear,0,.27,.145);inner.scale.set(1,1,.35);sphere(ear,furLight,[0,-.02,.02],[.19,.16,.16])}
+ const eyes=[];
+ for(const side of [-1,1]){const eye=new THREE.Group();eye.position.set(side*.265,.04,.515);head.add(eye);sphere(eye,brow,[0,0,0],[.205,.255,.095]);const whiteEye=sphere(eye,white,[0,0,.045],[.169,.213,.082]);sphere(eye,iris,[side*.018,-.005,.112],[.092,.135,.046]);sphere(eye,pupil,[side*.02,-.006,.148],[.046,.091,.025]);sphere(eye,white,[side*.045,.052,.17],[.032,.041,.018]);sphere(eye,white,[-side*.025,-.052,.17],[.014,.018,.01]);const lid=sphere(eye,fur,[0,.205,.075],[.19,.015,.07]);lid.visible=false;eyes.push({eye,whiteEye,lid});const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(side*.04,.265,.55),new THREE.Vector3(side*.13,.31,.57),new THREE.Vector3(side*.23,.27,.52)]);mesh(new THREE.TubeGeometry(curve,16,.035,8,false),brow,head)}
+ sphere(head,cream,[0,-.31,.48],[.43,.245,.22]);sphere(head,cream,[-.16,-.235,.62],[.22,.16,.19]);sphere(head,cream,[.16,-.235,.62],[.22,.16,.19]);const nose=mesh(new THREE.SphereGeometry(1,24,18),noseMat,head,0,-.18,.81);nose.scale.set(.105,.075,.09);sphere(head,white,[0,-.275,.842],[.038,.018,.018]);
+ const ml=new THREE.CatmullRomCurve3([new THREE.Vector3(0,-.25,.79),new THREE.Vector3(-.035,-.36,.79),new THREE.Vector3(-.15,-.38,.75),new THREE.Vector3(-.22,-.33,.72)]),mr=new THREE.CatmullRomCurve3([new THREE.Vector3(0,-.25,.79),new THREE.Vector3(.035,-.36,.79),new THREE.Vector3(.15,-.38,.75),new THREE.Vector3(.22,-.33,.72)]);mesh(new THREE.TubeGeometry(ml,20,.018,8,false),mouthMat,head);mesh(new THREE.TubeGeometry(mr,20,.018,8,false),mouthMat,head);
+ const goggles=new THREE.Group();goggles.position.set(0,.48,.49);head.add(goggles);for(const side of [-1,1]){mesh(new THREE.TorusGeometry(.19,.045,14,48),gold,goggles,side*.22,0,0);mesh(new THREE.CircleGeometry(.155,40),glass,goggles,side*.22,0,.018);mesh(new THREE.CircleGeometry(.035,20),new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.65}),goggles,side*.27,.055,.035)}mesh(new THREE.BoxGeometry(.11,.055,.07),gold,goggles,0,0,.005);const strap=mesh(new THREE.TorusGeometry(.49,.035,10,64),leather,goggles,0,0,-.12);strap.scale.set(1.2,.72,1);
+ const tail=new THREE.Group();tail.position.set(0,-.12,-.39);body.add(tail);const base=sphere(tail,fur,[.28,-.24,-.42],[.36,.35,.65]);base.rotation.z=-.48;sphere(tail,furLight,[.47,-.38,-.78],[.43,.4,.52]);sphere(tail,cream,[.54,-.43,-1.05],[.31,.3,.25]);
+ root.userData={body,head,arms,legs,tail,eyes,goggles};root.scale.setScalar(1.02);root.position.set(-1.25,0,1.5);root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});return root;
 }
 function resize(){if(!renderer)return;const w=viewport.clientWidth,h=viewport.clientHeight;const scale=Math.min(w/W,h/H);renderer.domElement.style.width=(W*scale)+'px';renderer.domElement.style.height=(H*scale)+'px';renderer.domElement.style.position='absolute';renderer.domElement.style.left=((w-W*scale)/2)+'px';renderer.domElement.style.top=((h-H*scale)/2)+'px'}
 function setTime(t){elapsed=Math.max(0,Math.min(duration,t));$('playhead').value=elapsed;$('clock').textContent=fmt(elapsed)+' / 01:10';updateStory()}
 function fmt(t){return String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0')}
 const captions={English:[[0,10,'Pip discovers a mountain that should never be this quiet.'],[10,20,'Deep underground, heat is building pressure.'],[20,30,'Magma rises through cracks in the Earth.'],[30,40,'Gas expands. The mountain begins to tremble.'],[40,50,'The pressure finally finds a way out!'],[50,60,'An eruption sends ash and glowing rock into the sky.'],[60,70,'And this is how a volcano erupts.']],French:[[0,10,'Pip découvre une montagne beaucoup trop silencieuse.'],[10,20,'Sous terre, la chaleur fait monter la pression.'],[20,30,'Le magma remonte dans les fissures de la Terre.'],[30,40,'Les gaz se dilatent. La montagne tremble.'],[40,50,'La pression finit par trouver une sortie !'],[50,60,'Une éruption projette cendres et roches brûlantes.'],[60,70,'Voilà comment un volcan entre en éruption.']],Arabic:[[0,10,'يكتشف Pip جبلاً يخيّم عليه صمت غريب.'],[10,20,'في الأعماق، تتراكم الحرارة ويرتفع الضغط.'],[20,30,'تصعد الصهارة عبر شقوق الأرض.'],[30,40,'تتمدّد الغازات ويبدأ الجبل بالاهتزاز.'],[40,50,'وأخيراً يجد الضغط طريقه إلى الخارج!'],[50,60,'يقذف الثوران الرماد والصخور المتوهجة إلى السماء.'],[60,70,'وهكذا يحدث ثوران البركان.']]};
-function updateStory(){const t=elapsed, u=procedural?.userData;if(u){u.body.position.y=1.65+Math.sin(t*2.1)*.045;u.head.rotation.y=Math.sin(t*.65)*.12;u.head.rotation.x=Math.sin(t*.8)*.035;u.arms[0].rotation.z=.12+Math.sin(t*2)*.12;u.arms[1].rotation.z=-.12-Math.sin(t*2)*.12;u.legs[0].rotation.x=Math.sin(t*2.4)*.04;u.legs[1].rotation.x=-Math.sin(t*2.4)*.04;u.tail.rotation.y=Math.sin(t*1.5)*.18;u.tail.rotation.x=Math.sin(t*1.2)*.08}
+function updateStory(){const t=elapsed, u=procedural?.userData;if(u){u.body.position.y=1.65+Math.sin(t*2.1)*.045;u.head.rotation.y=Math.sin(t*.65)*.12;u.head.rotation.x=Math.sin(t*.8)*.035;u.arms[0].rotation.z=.12+Math.sin(t*2)*.12;u.arms[1].rotation.z=-.12-Math.sin(t*2)*.12;u.legs[0].rotation.x=Math.sin(t*2.4)*.04;u.legs[1].rotation.x=-Math.sin(t*2.4)*.04;u.tail.rotation.y=Math.sin(t*1.5)*.18;u.tail.rotation.x=Math.sin(t*1.2)*.08;const blink=(Math.sin(t*1.7+1.2)>.985)||(Math.sin(t*.47)>.996);u.eyes.forEach(e=>{e.whiteEye.scale.y=blink?.035:.213;e.lid.visible=blink});u.goggles.rotation.z=Math.sin(t*.7)*.025}
  const lang=$('language').value;const beat=(captions[lang]||captions.English).find(c=>t>=c[0]&&t<c[1]);$('caption').textContent=beat?beat[2]:'';$('caption').dir=lang==='Arabic'?'rtl':'ltr';const mode=$('cameraMode').value;
  if(mode==='story'){const k=t/60;camera.position.set(7-2.5*k,5.8-1.1*k,13-2.5*k);controls.target.set(-.4+Math.sin(k*4)*.35,2.4+Math.sin(k*3)*.35,-1)}
  if(mode==='push'){camera.position.set(7-3*t/60,5.8-1.8*t/60,13-5*t/60);controls.target.set(-.5,2.5,-1)}
@@ -196,7 +183,7 @@ function fitRiggedFox(gltf,label){
 }
 function loadDefaultCharacter(){
  const url='https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Fox/glTF-Binary/Fox.glb';
- new GLTFLoader().load(url,gltf=>{try{fitRiggedFox(gltf,'Default animated fox')}catch(e){$('status').textContent='Default fox setup failed: '+e.message;procedural.visible=true}},undefined,e=>{$('rigStatus').textContent='Fallback character';$('status').textContent='Could not load default fox model. Procedural fallback is active.';procedural.visible=true});
+ new GLTFLoader().load(url,gltf=>{try{fitRiggedFox(gltf,'Default animated fox')}catch(e){$('status').textContent='Pip setup failed: '+e.message;procedural.visible=true}},undefined,e=>{$('rigStatus').textContent='Fallback character';$('status').textContent='Could not load default fox model. Procedural fallback is active.';procedural.visible=true});
 }
 async function importModel(file){$('status').textContent='Loading character asset…';const url=URL.createObjectURL(file);new GLTFLoader().load(url,gltf=>{try{fitRiggedFox(gltf,'Imported character')}catch(e){$('status').textContent='Model setup failed: '+e.message}finally{URL.revokeObjectURL(url)}},undefined,e=>{$('status').textContent='Model import failed: '+e.message;URL.revokeObjectURL(url)})}
 
@@ -210,7 +197,7 @@ $('clip').addEventListener('change',e=>{actions.forEach(a=>a.stop());if(actions[
 $('cameraMode').addEventListener('change',()=>updateStory());$('language').addEventListener('change',()=>updateStory());
 $('play').onclick=()=>{playing=true;audioStart();audioCtx?.resume()};$('pause').onclick=()=>playing=false;$('stop').onclick=()=>{playing=false;if(recording)finishRecord()};$('restart').onclick=()=>{setTime(0);playing=false};$('playhead').oninput=e=>{playing=false;setTime(Number(e.target.value))};
 $('record').onclick=startRecord;$('subtitles').onclick=downloadSrt;$('download').onclick=()=>{if(!videoBlob)return;const a=document.createElement('a');a.href=URL.createObjectURL(videoBlob);a.download='brainlattice-pip-preview.webm';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)};
-$('reset').onclick=()=>{if(activeModel){scene.remove(activeModel);activeModel=null;rigFit=null;procedural.visible=true;$('assetState').textContent='PROCEDURAL CHARACTER';$('rigStatus').textContent='Not loaded'}setTime(0);camera.position.set(7,5.8,13);controls.target.set(0,2.5,0);$('status').textContent='Scene reset.'};
+$('reset').onclick=()=>{if(activeModel){scene.remove(activeModel);activeModel=null;rigFit=null;procedural.visible=true;$('assetState').textContent='ORIGINAL PIP MASCOT';$('rigStatus').textContent='Not loaded'}setTime(0);camera.position.set(7,5.8,13);controls.target.set(0,2.5,0);$('status').textContent='Scene reset.'};
 $('lights').onclick=()=>{lightsOn=!lightsOn;scene.userData.lights.forEach(l=>l.visible=lightsOn);$('lights').textContent='Cinematic lights: '+(lightsOn?'ON':'OFF')};
 try{init()}catch(e){$('status').textContent='Engine initialization error: '+e.message}
 </script>
