@@ -5,10 +5,10 @@
   "type": "module",
   "scripts": {
     "lint": "hyperframes lint . --json",
-    "render": "hyperframes render --output ../dist/BrainLattice-Volcano.mp4 --fps 24 --quality high --workers 2"
+    "render": "hyperframes render --output ../dist/BrainLattice-Volcano.mp4 --fps 24 --quality high --workers auto"
   },
   "devDependencies": {
     "gsap": "3.14.0",
-    "hyperframes": "0.7.85"
+    "hyperframes": "0.10.14"
   }
 }
