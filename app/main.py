@@ -87,6 +87,9 @@ DEFAULT=Project(scenes=[
 def headers():
  key=os.getenv('AGNES_API_KEY','').strip()
  if not key: raise RuntimeError('AGNES_API_KEY is not configured on the server')
+ # HTTP header values must be Latin-1 encodable; catch copied ellipsis/masked placeholders safely.
+ if not key.isascii() or any(ord(ch)<33 or ord(ch)>126 for ch in key):
+  raise RuntimeError('AGNES_API_KEY is malformed: it contains an unsupported character or placeholder. Re-enter the complete API key in Render. Never paste the key into chat.')
  return {'Authorization':f'Bearer {key}','Content-Type':'application/json'}
 def run(cmd): return subprocess.run(cmd,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
 def poll(video_id,timeout=1800):
