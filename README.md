@@ -1,6 +1,6 @@
 # BrainLattice Animation Studio v0.3
 
-A self-hosted prototype for the first CurioMind episode, designed to produce a 70-second vertical MP4.
+A self-hosted prototype for the first BrainLattice episode, designed to produce a 70-second vertical MP4.
 
 ## Production stages
 1. Generate seven 10-second scenes with `agnes-video-2.5-flash`.
@@ -20,16 +20,22 @@ A self-hosted prototype for the first CurioMind episode, designed to produce a 7
 - Current job metadata is in process memory and generated files are on local disk. This is not yet a durable multi-user production service; use a persistent disk and a single instance.
 
 ## Secure deployment
-Use a private repository and a Docker-capable server. Set `AGNES_API_KEY` as a server-side secret in the host dashboard. Never paste the key into ChatGPT, frontend JavaScript, source code or a public repository. Keep paid model fallback disabled. Do not deploy to a paid service without explicit approval.
+- The studio uses a mobile-friendly server-rendered sign-in page and an HTTP-only, Secure, SameSite session cookie.
+- Set `APP_USERNAME` and `APP_PASSWORD` only as private server environment variables. Never commit credentials or paste them into chat.
+- Set `AGNES_API_KEY` as a server-side secret in the host dashboard. Never paste the key into ChatGPT, frontend JavaScript, source code or a public repository.
+- Keep paid model fallback disabled. Do not deploy to a paid service without explicit approval.
+- Do not remove authentication: the generation endpoint must remain private.
 
 ## Local run
 ```bash
 docker build -t brainlattice-studio .
-docker run --rm -p 8000:8000 -e AGNES_API_KEY="$AGNES_API_KEY" brainlattice-studio
+docker run --rm -p 8000:8000 -e AGNES_API_KEY="$AGNES_API_KEY" -e APP_USERNAME="$APP_USERNAME" -e APP_PASSWORD="$APP_PASSWORD" brainlattice-studio
 ```
 Open `http://localhost:8000`.
 
 ## Endpoints
+- `GET /login` and `POST /login`
+- `GET /logout`
 - `GET /api/health`
 - `POST /api/projects/volcano`
 - `GET /api/jobs/{job_id}`
