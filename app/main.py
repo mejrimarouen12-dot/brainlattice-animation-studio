@@ -60,7 +60,7 @@ JOBS={}; LOCK=threading.Lock()
 NARRATION=[
 "What makes a volcano erupt? Come with Pip and look beneath Earth's surface.",
 'Deep underground, intense heat can melt rock. This melted rock is called magma. While it stays underground, it is magma, not lava.',
-'Magma can be less dense than the solid rock around it, so it slowly rises through cracks in Earth's crust.',
+"Magma can be less dense than the solid rock around it, so it slowly rises through cracks in Earth's crust.",
 'It can collect in an underground space called a magma chamber.',
 'Magma contains dissolved gases. As magma rises, pressure drops and gas bubbles grow, just like bubbles in fizzy soda.',
 'Growing gas bubbles push magma upward. Trapped gas can build pressure until magma breaks through the rock.',
