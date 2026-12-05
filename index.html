@@ -89,6 +89,9 @@ function init(){
  const fill=new THREE.PointLight(0x7ba8ff,22,18,2);fill.position.set(-6,4,5);scene.add(fill);
  scene.userData.lights=[key,rim,fill];
  buildEnvironment();procedural=buildPip();scene.add(procedural);procedural.visible=true;$('assetState').textContent='ORIGINAL PIP · EXPRESSIVE FACE';$('rigStatus').textContent='Procedural facial rig';$('status').textContent='Original Pip character loaded.';
+ const pipAsset='https://d2ol7oe51mr4n9.cloudfront.net/user_3LOB2dSkwG3XeNf9f7AgdFs2Jp0/5f96d394-985b-4a44-920d-5f66bb84a6e0.glb';
+ $('status').textContent='Loading original rigged Pip model…';
+ new GLTFLoader().load(pipAsset,gltf=>{try{fitRiggedFox(gltf,'Pip original rigged character',false);$('assetState').textContent='PIP · ORIGINAL RIGGED GLB';$('status').textContent='Original Pip GLB loaded: armature and animation clips ready.';}catch(e){$('status').textContent='Rigged Pip load failed: '+e.message;}},undefined,e=>{$('status').textContent='Rigged Pip asset could not load: '+e.message;});
  window.addEventListener('resize',resize);resize();animate();$('status').textContent='Preview ready: procedural Pip face controls and idle animation. No recorded narration or final MP4 export.';
 }
 function buildEnvironment(){
@@ -163,7 +166,7 @@ function addPipAccessories(model,box,size){
  const right=mesh(new THREE.BoxGeometry(h*.045,h*.4,h*.035),strap,kit,h*.12,low+h*.48,front-h*.25);
  model.add(kit);
 }
-function fitRiggedFox(gltf,label){
+function fitRiggedFox(gltf,label,withAccessories=true){
  if(activeModel)scene.remove(activeModel);
  activeModel=gltf.scene;
  const rawBox=new THREE.Box3().setFromObject(activeModel),rawSize=rawBox.getSize(new THREE.Vector3()),rawCenter=rawBox.getCenter(new THREE.Vector3());
@@ -171,7 +174,7 @@ function fitRiggedFox(gltf,label){
  const scale=3.35/rawSize.y;rigFit={scale,center:rawCenter.clone(),minY:rawBox.min.y};activeModel.scale.setScalar(scale);
  activeModel.position.set(-1.25-rawCenter.x*scale,-rawBox.min.y*scale,1.5-rawCenter.z*scale);
  activeModel.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material)o.material.needsUpdate=true}});
- addPipAccessories(activeModel,rawBox,rawSize);
+ if(withAccessories)addPipAccessories(activeModel,rawBox,rawSize);
  scene.add(activeModel);if(procedural)procedural.visible=false;
  mixer=gltf.animations.length?new THREE.AnimationMixer(activeModel):null;actions=[];
  $('clip').innerHTML='';
