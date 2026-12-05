@@ -61,7 +61,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 <div class="stat"><span>Output stage</span><b>720 × 1280 · 9:16</b></div>
 <div class="stat"><span>Scene duration</span><b>70 seconds</b></div>
 <div class="stat"><span>Export format</span><b>WebM + ambient audio</b></div><div class="stat"><span>Narration</span><b>Not included yet</b></div>
-<div class="stat"><span>Character rig</span><b id="rigStatus">Loading default fox…</b></div><p>Pip is built from original Three.js geometry in this preview. Facial expressions and idle motion are procedural.</p>
+<div class="stat"><span>Character rig</span><b id="rigStatus">Procedural facial controls</b></div><p>Pip is built from original Three.js geometry in this preview. Facial expressions and idle motion are procedural.</p>
 <div id="status">Initializing scene…</div>
 </aside>
 </main>
@@ -89,7 +89,7 @@ function init(){
  const fill=new THREE.PointLight(0x7ba8ff,22,18,2);fill.position.set(-6,4,5);scene.add(fill);
  scene.userData.lights=[key,rim,fill];
  buildEnvironment();procedural=buildPip();scene.add(procedural);procedural.visible=true;$('assetState').textContent='ORIGINAL PIP · EXPRESSIVE FACE';$('rigStatus').textContent='Procedural facial rig';$('status').textContent='Original Pip character loaded.';
- window.addEventListener('resize',resize);resize();animate();$('status').textContent='Original Pip character ready. Face acting and idle animation enabled.';
+ window.addEventListener('resize',resize);resize();animate();$('status').textContent='Preview ready: procedural Pip face controls and idle animation. No recorded narration or final MP4 export.';
 }
 function buildEnvironment(){
  const ground=mesh(new THREE.PlaneGeometry(80,80),mat('#252b31'),scene,0,-.15,0);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;
@@ -180,10 +180,6 @@ function fitRiggedFox(gltf,label){
  $('scale').value='1';$('rigStatus').textContent=gltf.animations.length+' animation clips';
  $('assetState').textContent='RIGGED FOX + PIP KIT';
  $('status').textContent=label+' loaded with rigged motion and Pip accessories.';
-}
-function loadDefaultCharacter(){
- const url='https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Fox/glTF-Binary/Fox.glb';
- new GLTFLoader().load(url,gltf=>{try{fitRiggedFox(gltf,'Default animated fox')}catch(e){$('status').textContent='Pip setup failed: '+e.message;procedural.visible=true}},undefined,e=>{$('rigStatus').textContent='Fallback character';$('status').textContent='Could not load default fox model. Procedural fallback is active.';procedural.visible=true});
 }
 async function importModel(file){$('status').textContent='Loading character asset…';const url=URL.createObjectURL(file);new GLTFLoader().load(url,gltf=>{try{fitRiggedFox(gltf,'Imported character')}catch(e){$('status').textContent='Model setup failed: '+e.message}finally{URL.revokeObjectURL(url)}},undefined,e=>{$('status').textContent='Model import failed: '+e.message;URL.revokeObjectURL(url)})}
 
