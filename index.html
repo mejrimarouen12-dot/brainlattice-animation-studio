@@ -57,11 +57,11 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 <div class="field"><label>Atmosphere</label><select id="atmos"><option value="cinematic">Volcanic haze</option><option value="clear">Clear air</option><option value="embers">Heavy embers</option></select></div>
 <div class="field"><label>Subtitle language</label><select id="language"><option>English</option><option>French</option><option>Arabic</option></select></div>
 <h3>Export settings</h3><div class="field"><label>Video resolution</label><select id="resolution"><option value="720">720 × 1280 · Recommended for mobile</option><option value="1080">1080 × 1920 · High quality</option></select></div><p id="resolutionStatus">720p output selected. Choose 1080p only on a device with enough memory and GPU power.</p><h3>Export preview</h3>
-<div class="row"><button id="play" class="primary">Play 70s scene</button><button id="record">Record WebM</button></div>
+<div class="row"><button id="play" class="primary">Play 70s scene</button><button id="record">Record video</button></div>
 <div class="row" style="margin-top:8px"><button id="stop">Stop</button><button id="download" disabled>Download video</button></div><div class="row" style="margin-top:8px"><button id="subtitles">Download SRT subtitles</button></div>
 <div class="stat"><span>Output stage</span><b id="outputStage">720 × 1280 · 9:16</b></div>
 <div class="stat"><span>Scene duration</span><b>70 seconds</b></div>
-<div class="stat"><span>Export format</span><b>Browser MP4/WebM + voice / ambient audio; codec depends on device</b></div><div class="stat"><span>Narration</span><b>Imported narration + ambience</b></div>
+<div class="stat"><span>Export format</span><b>MP4 or WebM · validated resolution, duration and audio</b></div><div class="stat"><span>Narration</span><b>Imported narration + ambience</b></div>
 <div class="stat"><span>Character rig</span><b id="rigStatus">Procedural facial controls</b></div><p>Pip is built from original Three.js geometry in this preview. Facial expressions and idle motion are procedural.</p>
 <div id="status">Initializing scene…</div>
 </aside>
@@ -199,8 +199,57 @@ async function importModel(file){$('status').textContent='Loading character asse
 function srtTime(seconds){const ms=Math.round(seconds*1000),h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000),sec=Math.floor(ms%60000/1000),frac=ms%1000;return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0')+','+String(frac).padStart(3,'0')}
 function downloadSrt(){const lang=$('language').value,rows=captions[lang]||captions.English;const body=rows.map((c,i)=>(i+1)+'\n'+srtTime(c[0])+' --> '+srtTime(c[1])+'\n'+c[2]).join('\n\n')+'\n';const blob=new Blob([body],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='brainlattice-pip-'+lang.toLowerCase()+'.srt';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);$('status').textContent='Subtitle file exported for '+lang+'.'}
 function setOutputResolution(value){const high=value==='1080';W=high?1080:720;H=high?1920:1280;if(renderer){renderer.setSize(W,H,false);renderer.setViewport(0,0,W,H)}$('outputStage').textContent=W+' × '+H+' · 9:16';$('resolutionStatus').textContent=high?'1080p selected. Rendering at full vertical resolution; high GPU memory use is expected.':'720p selected. Lower memory use and faster recording.';if(videoBlob){videoBlob=null;$('download').disabled=true;$('download').textContent='Download video'}}
-function startRecord(){if(!renderer.domElement.captureStream||!window.MediaRecorder){$('status').textContent='This browser does not support video capture. Try an updated Chrome browser.';return}audioStart();audioCtx?.resume();setOutputResolution($('resolution').value);chunks=[];const stream=renderer.domElement.captureStream(30);if(audioCapture)audioCapture.stream.getAudioTracks().forEach(track=>stream.addTrack(track));const candidates=['video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];const high=$('resolution').value==='1080';for(const candidate of candidates){if(!MediaRecorder.isTypeSupported(candidate))continue;try{recorder=new MediaRecorder(stream,{mimeType:candidate,videoBitsPerSecond:high?16000000:8000000,audioBitsPerSecond:192000});break}catch(err){recorder=null}}if(!recorder){$('status').textContent='No usable MP4 or WebM encoder is available in this browser.';return}recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{const actualType=recorder.mimeType||'video/webm';videoBlob=new Blob(chunks,{type:actualType});const ext=actualType.toLowerCase().includes('mp4')?'mp4':'webm';$('download').disabled=false;$('download').textContent='Download '+ext.toUpperCase();$('status').textContent=(high?'1080p':'720p')+' '+ext.toUpperCase()+' recording complete ('+(videoBlob.size/1048576).toFixed(1)+' MB). '+(narrationAudio?'Narration and ambience included.':'Ambient sound only; import narration for voice.');};recorder.start(1000);recording=true;playing=true;setTime(0);if(narrationAudio){narrationAudio.currentTime=0;narrationAudio.play().catch(()=>{})}$('busy').style.display='grid'}
-function finishRecord(){recording=false;playing=false;narrationAudio?.pause();if(recorder&&recorder.state!=='inactive')recorder.stop();$('busy').style.display='none'}
+async function validateRecording(blob,expectedWidth,expectedHeight){
+ const url=URL.createObjectURL(blob);
+ try{
+  const metadata=await new Promise((resolve,reject)=>{
+   const probe=document.createElement('video');probe.preload='metadata';probe.muted=true;
+   const timer=setTimeout(()=>{probe.removeAttribute('src');probe.load();reject(new Error('Video metadata validation timed out.'))},15000);
+   probe.onloadedmetadata=()=>{clearTimeout(timer);resolve({width:probe.videoWidth,height:probe.videoHeight,duration:probe.duration})};
+   probe.onerror=()=>{clearTimeout(timer);reject(new Error('The browser cannot decode the recorded video.'))};
+   probe.src=url;
+  });
+  if(metadata.width!==expectedWidth||metadata.height!==expectedHeight)throw new Error('Resolution mismatch: '+metadata.width+' × '+metadata.height+' instead of '+expectedWidth+' × '+expectedHeight+'.');
+  if(!Number.isFinite(metadata.duration)||metadata.duration<68||metadata.duration>72)throw new Error('Duration check failed: '+(Number.isFinite(metadata.duration)?metadata.duration.toFixed(2)+' seconds':'unknown duration')+'. A complete 70-second episode is required.');
+  if(blob.size<500000)throw new Error('The recording is unexpectedly small and may be incomplete.');
+  return metadata;
+ }finally{URL.revokeObjectURL(url)}
+}
+function startRecord(){
+ if(recording){$('status').textContent='A recording is already in progress.';return}
+ if(!renderer.domElement.captureStream||!window.MediaRecorder){$('status').textContent='This browser does not support video capture. Use an updated Chrome browser.';return}
+ audioStart();audioCtx?.resume();setOutputResolution($('resolution').value);
+ const stream=renderer.domElement.captureStream(30);
+ if(audioCapture)audioCapture.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
+ const audioTracks=stream.getAudioTracks();
+ if(!audioTracks.length){stream.getTracks().forEach(track=>track.stop());$('status').textContent='Audio capture is unavailable. Recording cancelled to avoid a silent episode.';return}
+ const candidates=['video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+ const high=$('resolution').value==='1080',expectedWidth=W,expectedHeight=H;
+ recorder=null;
+ for(const candidate of candidates){if(!MediaRecorder.isTypeSupported(candidate))continue;try{recorder=new MediaRecorder(stream,{mimeType:candidate,videoBitsPerSecond:high?16000000:8000000,audioBitsPerSecond:192000});break}catch(err){recorder=null}}
+ if(!recorder){stream.getTracks().forEach(track=>track.stop());$('status').textContent='No supported MP4/WebM encoder is available on this device.';return}
+ chunks=[];videoBlob=null;$('download').disabled=true;$('download').textContent='Validating…';
+ recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+ recorder.onerror=e=>{$('status').textContent='Recording error: '+(e.error?.message||'unknown encoder error');recording=false;playing=false;stream.getTracks().forEach(track=>track.stop());$('busy').style.display='none'};
+ recorder.onstop=async()=>{
+  recording=false;playing=false;narrationAudio?.pause();stream.getTracks().forEach(track=>track.stop());
+  const type=recorder.mimeType||'video/webm',blob=new Blob(chunks,{type});
+  try{
+   const meta=await validateRecording(blob,expectedWidth,expectedHeight);
+   videoBlob=blob;const ext=type.toLowerCase().includes('mp4')?'mp4':'webm';
+   $('download').disabled=false;$('download').textContent='Download validated '+ext.toUpperCase();
+   $('status').textContent='PASS · '+meta.width+' × '+meta.height+' · '+meta.duration.toFixed(2)+' seconds · '+ext.toUpperCase()+' · audio track captured · '+(blob.size/1048576).toFixed(1)+' MB.';
+  }catch(err){
+   videoBlob=null;$('download').disabled=true;$('download').textContent='Download unavailable';
+   $('status').textContent='QUALITY CHECK FAILED · '+err.message+' Please record the complete scene again.';
+  }finally{$('busy').style.display='none'}
+ };
+ recorder.start(1000);recording=true;playing=true;setTime(0);
+ if(narrationAudio){narrationAudio.currentTime=0;narrationAudio.play().catch(()=>{})}
+ $('busy').style.display='grid';$('status').textContent='Recording full scene… final file will be checked for duration, resolution, decode and audio before download.';
+}
+
+function finishRecord(){recording=false;playing=false;narrationAudio?.pause();if(recorder&&recorder.state!=='inactive')recorder.stop();else $('busy').style.display='none'}
 $('subtitleFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const raw=await f.text();const lines=raw.replace(/\r/g,'').split('\n');const parsed=[];for(let i=0;i<lines.length;i++){const m=lines[i].match(/(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})[,.](\d{3})/);if(!m)continue;const sec=(h,mi,se,ms)=>Number(h)*3600+Number(mi)*60+Number(se)+Number(ms)/1000;const start=sec(...m.slice(1,5)),end=sec(...m.slice(5,9));const text=[];for(let j=i+1;j<lines.length&&lines[j].trim()&&!/^\d+$/.test(lines[j].trim());j++)text.push(lines[j].replace(/<[^>]*>/g,'').trim());const caption=text.join(' ').trim();if(end>start&&caption)parsed.push([start,end,caption]);}if(!parsed.length)throw new Error('No valid timed subtitle cues found');customCaptions=parsed.sort((x,y)=>x[0]-y[0]);$('subtitleStatus').textContent='Loaded '+parsed.length+' timed cues from '+f.name;$('status').textContent='Custom subtitles loaded and synchronized to the scene timeline.';updateStory();}catch(err){$('subtitleStatus').textContent='Subtitle import failed: '+err.message}});
 $('voiceFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{audioStart();if(narrationAudio){narrationAudio.pause();narrationAudio.remove()}narrationAudio=new Audio(URL.createObjectURL(f));narrationAudio.preload='auto';narrationSource=audioCtx.createMediaElementSource(narrationAudio);narrationAnalyser=audioCtx.createAnalyser();narrationAnalyser.fftSize=1024;narrationData=new Uint8Array(narrationAnalyser.frequencyBinCount);narrationSource.connect(narrationAnalyser);narrationAnalyser.connect(master);narrationAudio.addEventListener('timeupdate',()=>{if(Math.abs(elapsed-narrationAudio.currentTime)>.8&&playing)narrationAudio.currentTime=Math.min(elapsed,narrationAudio.duration||elapsed)});$('voiceStatus').textContent='Narration loaded: '+f.name+' · audio spectrum drives Pip jaw movement (approximate viseme shaping).';$('status').textContent='Voice track loaded and routed to recording audio.';}catch(err){$('voiceStatus').textContent='Audio setup failed: '+err.message}});
 $('modelFile').addEventListener('change',e=>{if(e.target.files[0])importModel(e.target.files[0])});
