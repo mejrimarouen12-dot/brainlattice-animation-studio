@@ -250,7 +250,7 @@ function startRecord(){
  if(audioCapture)audioCapture.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
  const audioTracks=stream.getAudioTracks();
  if(!audioTracks.length){stream.getTracks().forEach(track=>track.stop());$('status').textContent='Audio capture is unavailable. Recording cancelled to avoid a silent episode.';return}
- const candidates=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1.4D401F,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+ const candidates=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1.4D401F,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
  const high=$('resolution').value==='1080',expectedWidth=W,expectedHeight=H;
  recorder=null;
  for(const candidate of candidates){if(!MediaRecorder.isTypeSupported(candidate))continue;try{recorder=new MediaRecorder(stream,{mimeType:candidate,videoBitsPerSecond:high?16000000:8000000,audioBitsPerSecond:192000});break}catch(err){recorder=null}}
