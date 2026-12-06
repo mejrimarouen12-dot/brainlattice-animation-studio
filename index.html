@@ -223,7 +223,7 @@ async function importModel(file){$('status').textContent='Loading character asse
 function srtTime(seconds){const ms=Math.round(seconds*1000),h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000),sec=Math.floor(ms%60000/1000),frac=ms%1000;return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0')+','+String(frac).padStart(3,'0')}
 function downloadSrt(){const lang=$('language').value,rows=captions[lang]||captions.English;const body=rows.map((c,i)=>(i+1)+'\n'+srtTime(c[0])+' --> '+srtTime(c[1])+'\n'+c[2]).join('\n\n')+'\n';const blob=new Blob([body],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='brainlattice-pip-'+lang.toLowerCase()+'.srt';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);$('status').textContent='Subtitle file exported for '+lang+'.'}
 function setOutputResolution(value){const high=value==='1080';W=high?1080:720;H=high?1920:1280;if(renderer){renderer.setSize(W,H,false);renderer.setViewport(0,0,W,H)}$('outputStage').textContent=W+' × '+H+' · 9:16';$('resolutionStatus').textContent=high?'1080p selected. Rendering at full vertical resolution; high GPU memory use is expected.':'720p selected. Lower memory use and faster recording.';if(videoBlob){videoBlob=null;$('download').disabled=true;$('download').textContent='Download video'}}
-async function validateRecording(blob,expectedWidth,expectedHeight){
+async function validateRecording(blob,expectedWidth,expectedHeight,audioTrackCount){
  const url=URL.createObjectURL(blob);
  try{
   const metadata=await new Promise((resolve,reject)=>{
@@ -234,9 +234,11 @@ async function validateRecording(blob,expectedWidth,expectedHeight){
    probe.src=url;
   });
   if(metadata.width!==expectedWidth||metadata.height!==expectedHeight)throw new Error('Resolution mismatch: '+metadata.width+' × '+metadata.height+' instead of '+expectedWidth+' × '+expectedHeight+'.');
+  if(!audioTrackCount||audioTrackCount<1)throw new Error('The recording stream contained no audio track.');
+  if(!blob.type||!blob.type.toLowerCase().startsWith('video/'))throw new Error('The recorder did not produce a recognized video container.');
   if(!Number.isFinite(metadata.duration)||metadata.duration<68||metadata.duration>72)throw new Error('Duration check failed: '+(Number.isFinite(metadata.duration)?metadata.duration.toFixed(2)+' seconds':'unknown duration')+'. A complete 70-second episode is required.');
   if(blob.size<500000)throw new Error('The recording is unexpectedly small and may be incomplete.');
-  return metadata;
+  return {...metadata,mimeType:blob.type,audioTracks:audioTrackCount};
  }finally{URL.revokeObjectURL(url)}
 }
 function startRecord(){
@@ -248,7 +250,7 @@ function startRecord(){
  if(audioCapture)audioCapture.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
  const audioTracks=stream.getAudioTracks();
  if(!audioTracks.length){stream.getTracks().forEach(track=>track.stop());$('status').textContent='Audio capture is unavailable. Recording cancelled to avoid a silent episode.';return}
- const candidates=['video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+ const candidates=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1.4D401F,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
  const high=$('resolution').value==='1080',expectedWidth=W,expectedHeight=H;
  recorder=null;
  for(const candidate of candidates){if(!MediaRecorder.isTypeSupported(candidate))continue;try{recorder=new MediaRecorder(stream,{mimeType:candidate,videoBitsPerSecond:high?16000000:8000000,audioBitsPerSecond:192000});break}catch(err){recorder=null}}
@@ -259,11 +261,12 @@ function startRecord(){
  recorder.onstop=async()=>{
   recording=false;playing=false;$('caption').style.visibility='visible';stream.getTracks().forEach(track=>track.stop());narrationAudio?.pause();
   const type=recorder.mimeType||'video/webm',blob=new Blob(chunks,{type});
+  const capturedAudioTracks=audioTracks.length;
   try{
-   const meta=await validateRecording(blob,expectedWidth,expectedHeight);
+   const meta=await validateRecording(blob,expectedWidth,expectedHeight,capturedAudioTracks);
    videoBlob=blob;const ext=type.toLowerCase().includes('mp4')?'mp4':'webm';
    $('download').disabled=false;$('download').textContent='Download validated '+ext.toUpperCase();
-   $('status').textContent='PASS · '+meta.width+' × '+meta.height+' · '+meta.duration.toFixed(2)+' seconds · '+ext.toUpperCase()+' · validated narration + ambience · '+(blob.size/1048576).toFixed(1)+' MB.';
+   $('status').textContent='PASS · '+meta.width+' × '+meta.height+' · '+meta.duration.toFixed(2)+' seconds · '+meta.mimeType+' · '+meta.audioTracks+' audio track · narration + ambience captured · '+(blob.size/1048576).toFixed(1)+' MB. Codec/container must still be checked in a desktop media inspector before platform delivery.';
   }catch(err){
    videoBlob=null;$('download').disabled=true;$('download').textContent='Download unavailable';
    $('status').textContent='QUALITY CHECK FAILED · '+err.message+' Please record the complete scene again.';
