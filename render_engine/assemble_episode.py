@@ -124,7 +124,7 @@ def assemble(frames: Path, output: Path, work: Path) -> dict:
         "'FontName=DejaVu Sans,FontSize=52,Bold=1,PrimaryColour=&H00FFFFFF,"
         "OutlineColour=&H0010141E,BorderStyle=1,Outline=3,Shadow=2,Alignment=2,MarginV=230'"
     )
-    run([
+    common = [
         "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
         "-framerate", str(FPS), "-start_number", "1", "-i", str(pattern),
         "-i", str(voice), "-i", str(music), "-i", str(work / "eruption_rumble.wav"),
@@ -134,10 +134,24 @@ def assemble(frames: Path, output: Path, work: Path) -> dict:
         "[2:a]volume=0.45[bed];[3:a]volume=0.42[impact];"
         "[voice][bed][impact]amix=inputs=3:duration=longest:normalize=0,alimiter=limit=0.94[a]",
         "-map", "0:v:0", "-map", "[a]", "-frames:v", str(expected), "-t", str(DURATION),
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-threads", "2",
-        "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-pix_fmt", "yuv420p",
-        "-movflags", "+faststart", str(output)
-    ])
+    ]
+    audio_and_container = [
+        "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+        "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(output)
+    ]
+    try:
+        run(common + [
+            "-c:v", "h264_nvenc", "-preset", "p5", "-tune", "hq",
+            "-rc", "vbr", "-cq", "19", "-b:v", "0"
+        ] + audio_and_container)
+        video_encoder = "h264_nvenc"
+    except subprocess.CalledProcessError:
+        output.unlink(missing_ok=True)
+        run(common + [
+            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "19", "-threads", "2"
+        ] + audio_and_container)
+        video_encoder = "libx264"
+
 
     result = probe(output)
     streams = result.get("streams", [])
@@ -161,6 +175,7 @@ def assemble(frames: Path, output: Path, work: Path) -> dict:
         "resolution": f"{video.get('width')}x{video.get('height')}" if video else None,
         "video_codec": video.get("codec_name") if video else None,
         "audio_codec": audio.get("codec_name") if audio else None,
+        "video_encoder": video_encoder,
         "size_bytes": size,
         "checks": checks,
     }
