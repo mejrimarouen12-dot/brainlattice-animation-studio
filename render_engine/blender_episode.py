@@ -332,6 +332,30 @@ def build_scene():
         key(cloud, 1440, scale=(1.1+i*.07,1.05+i*.08,1.25+i*.12), location=(math.sin(i*2.4)*1.8,2.5,13+i*.74))
         key(cloud, 1680, scale=(1.2+i*.07,1.1+i*.08,1.35+i*.12), location=(math.sin(i*2.4)*2.2,2.7,13.5+i*.78))
 
+    # Lava fountains and airborne incandescent rock make the eruption a physical event.
+    for i in range(3):
+        offset = (i - 1) * 0.72
+        jet = curve_object(
+            "Eruption | molten fountain",
+            [(offset,2.05,11.3),(offset+.12,1.95,12.7),(offset+.42,1.9,14.3),(offset+.78,1.75,15.1)],
+            .13 + i*.025, mats["lava2"]
+        )
+        key(jet, 1, scale=(.001,.001,.001))
+        key(jet, 1120, scale=(.001,.001,.001))
+        key(jet, 1200, scale=(1,1,1))
+        key(jet, 1320, scale=(1.25,1.15,1.10))
+        key(jet, 1450, scale=(.65,.8,.9))
+        key(jet, 1680, scale=(.02,.02,.02))
+    for i in range(10):
+        angle = i * 2.17
+        start = (math.cos(angle)*.45, 1.9+math.sin(angle)*.35, 11.8)
+        chunk = sphere("Eruption | flying molten rock", start, (.12,.12,.12), mats["lava2"], segments=16, rings=10)
+        key(chunk, 1, location=start, scale=(.001,.001,.001))
+        key(chunk, 1150, location=start, scale=(.001,.001,.001))
+        key(chunk, 1240, location=(start[0]*1.7, start[1]-1.0, 15.0+(i%3)*.7), scale=(1,1,1))
+        key(chunk, 1370, location=(start[0]*2.5, start[1]-2.0, 12.0+(i%2)*.5), scale=(.8,.8,.8))
+        key(chunk, 1450, location=(start[0]*3.0, start[1]-3.0, 8.0), scale=(.001,.001,.001))
+
     for i in range(52):
         a = i*2.399
         x = math.cos(a)*(1.7+(i%5)*.45)
