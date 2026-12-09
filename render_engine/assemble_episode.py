@@ -114,13 +114,6 @@ def assemble(frames: Path, output: Path, work: Path) -> dict:
     if len(frame_files) != expected:
         raise RuntimeError(f"Frame validation failed: expected {expected}, found {len(frame_files)}")
     pattern = frames / "frame_%04d.png"
-    picture = work / "picture.mp4"
-    run([
-        "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-        "-framerate", str(FPS), "-start_number", "1", "-i", str(pattern),
-        "-frames:v", str(expected), "-c:v", "libx264", "-preset", "medium", "-crf", "17",
-        "-pix_fmt", "yuv420p", "-vf", "setsar=1", "-movflags", "+faststart", str(picture)
-    ])
     voice, music, subtitles = make_audio(work)
     voice_info = probe(voice)
     voice_seconds = float(voice_info["format"]["duration"])
@@ -133,13 +126,14 @@ def assemble(frames: Path, output: Path, work: Path) -> dict:
     )
     run([
         "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-        "-i", str(picture), "-i", str(voice), "-i", str(music), "-i", str(work / "eruption_rumble.wav"),
+        "-framerate", str(FPS), "-start_number", "1", "-i", str(pattern),
+        "-i", str(voice), "-i", str(music), "-i", str(work / "eruption_rumble.wav"),
         "-vf", vf,
         "-filter_complex",
         f"[1:a]atempo={tempo:.5f},volume=1.0,apad=pad_dur=2,atrim=duration={DURATION}[voice];"
         "[2:a]volume=0.45[bed];[3:a]volume=0.42[impact];"
         "[voice][bed][impact]amix=inputs=3:duration=longest:normalize=0,alimiter=limit=0.94[a]",
-        "-map", "0:v:0", "-map", "[a]", "-t", str(DURATION),
+        "-map", "0:v:0", "-map", "[a]", "-frames:v", str(expected), "-t", str(DURATION),
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-threads", "2",
         "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-pix_fmt", "yuv420p",
         "-movflags", "+faststart", str(output)
