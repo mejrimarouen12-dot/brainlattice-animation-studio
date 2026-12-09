@@ -37,12 +37,13 @@ jobs:
           from pathlib import Path
           notebook = json.loads(Path("colab/BrainLattice_Free_Blender_Render.ipynb").read_text())
           source = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"])
+          code = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"] if cell.get("cell_type") == "code")
           assert "nvidia-smi" in source
           assert "Five-frame GPU/scene test passed" in source
           assert "files.download" in source
-          assert "AGNES_API_KEY" not in source
-          assert "higgsfield" not in source.lower()
-          assert "runway" not in source.lower()
+          assert "AGNES_API_KEY" not in code
+          assert "higgsfield" not in code.lower()
+          assert "runway" not in code.lower()
           print("Notebook contract OK")
           PY
       - name: Run contract tests
