@@ -1,0 +1,52 @@
+name: Blender renderer contract checks
+
+on:
+  push:
+    branches:
+      - feat/free-blender-pipeline
+  pull_request:
+    branches:
+      - preview/pip-studio-static
+    paths:
+      - "render_engine/**"
+      - "colab/**"
+      - "tests/**"
+      - ".github/workflows/renderer-contract.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  source-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile Python sources
+        run: |
+          python -m py_compile render_engine/blender_episode.py render_engine/assemble_episode.py tests/test_renderer_contract.py
+      - name: Validate notebook JSON and GPU safety gates
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          notebook = json.loads(Path("colab/BrainLattice_Free_Blender_Render.ipynb").read_text())
+          source = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"])
+          code = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"] if cell.get("cell_type") == "code")
+          assert "nvidia-smi" in source
+          assert "Five-frame GPU/scene test passed" in source
+          assert "files.download" in source
+          assert "AGNES_API_KEY" not in code
+          assert "higgsfield" not in code.lower()
+          assert "runway" not in code.lower()
+          print("Notebook contract OK")
+          PY
+      - name: Run contract tests
+        run: |
+          python -m pip install --quiet pytest
+          python -m pytest -q
