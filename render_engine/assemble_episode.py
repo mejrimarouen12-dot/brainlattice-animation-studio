@@ -140,7 +140,7 @@ def assemble(frames: Path, output: Path, work: Path) -> dict:
         "[2:a]volume=0.45[bed];[3:a]volume=0.42[impact];"
         "[voice][bed][impact]amix=inputs=3:duration=longest:normalize=0,alimiter=limit=0.94[a]",
         "-map", "0:v:0", "-map", "[a]", "-t", str(DURATION),
-        "-c:v", "libx264", "-preset", "slow", "-crf", "18",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-threads", "2",
         "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-pix_fmt", "yuv420p",
         "-movflags", "+faststart", str(output)
     ])
