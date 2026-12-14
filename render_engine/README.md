@@ -6,18 +6,18 @@ This branch adds an independent Blender/Cycles renderer for the first Pip episod
 
 - Native vertical render: 1080 × 1920, 24 fps, 70 seconds (1,680 frames).
 - Blender 4.5 LTS Cycles with NVIDIA GPU via OptiX/CUDA. There is deliberately no silent CPU fallback.
-- English voice: Edge TTS \`en-US-AvaNeural\`.
-- Timed burned-in English subtitles, procedural ambient bed and eruption rumble. Facial animation includes synchronized blinks and stylized opening/closing mouth beats during narration; it is not phoneme-level lip-sync.
-- MP4: H.264 video + AAC audio, validated using \`ffprobe\` before the notebook reports \`PRODUCTION_COMPLETE\`.
+- English voice: Edge TTS `en-US-AvaNeural`.
+- Burned-in English subtitles are generated from Edge TTS WebVTT speech timings, grouped into readable lines, and the same cue timing drives Pip's mouth activity. Procedural ambient bed and eruption rumble. Facial animation includes synchronized blinks and stylized mouth opening/closing driven by the generated narration cue intervals; it is not phoneme-level lip-sync.
+- MP4: H.264 video + AAC audio, validated using `ffprobe` before the notebook reports `PRODUCTION_COMPLETE`.
 
 ## Run in a free Colab session
 
-Open \`colab/BrainLattice_Free_Blender_Render.ipynb\` in Google Colab. Select a free GPU runtime, then use **Runtime → Run all**. It downloads the official Blender 4.5.17 Linux build, creates the scene, renders seven GPU test frames (intro close-up, pull-back, talking-mouth check, magma cutaway, crater, eruption, and closing character shot), renders the full animation, assembles the MP4, and offers the resulting file for download.
+Open `colab/BrainLattice_Free_Blender_Render.ipynb` in Google Colab. Select a free GPU runtime, then use **Runtime → Run all**. It generates narration and timed subtitles before the 3D scene so Pip's mouth animation follows the speech intervals. It downloads the official Blender 4.5.17 Linux build, creates the scene, renders seven GPU test frames (intro close-up, pull-back, talking-mouth check, magma cutaway, crater, eruption, and closing character shot), renders the full animation, assembles the MP4, and offers the resulting file for download.
 
 Google Colab's free GPU is not guaranteed and limits fluctuate. Free sessions are interactive and may terminate; this is a user-started notebook workflow, not an always-on private server. No paid plan, card, API key, or paid fallback is used. If Colab does not assign a GPU, the notebook stops before rendering instead of spending hours on CPU.
 
 ## Scope and honest quality boundary
 
-This is a handcrafted stylized 3D episode, not text-to-video diffusion. It creates animated 3D geometry and camera work rather than moving still pictures. This first renderer is intentionally locked to the volcano episode until the render has been visually reviewed; changing the title alone does not change the science story or scene design. No model-generated lip-sync is claimed. Pip has articulated body/head/arm/leg/tail controls, but the narration is not phoneme-synchronized.
+This is a handcrafted stylized 3D episode, not text-to-video diffusion. It creates animated 3D geometry and camera work rather than moving still pictures. This first renderer is intentionally locked to the volcano episode until the render has been visually reviewed; changing the title alone does not change the science story or scene design. No phoneme-level lip-sync is claimed. Pip's mouth now opens and closes during the actual speech cue intervals, while body/head/arm/leg/tail controls remain independently animated.
 
 GitHub Actions also builds the scene in an isolated low-resolution CPU test mode and renders six preview frames; this is a scene-validation gate, not the production renderer. The Colab notebook refuses CPU fallback for the full-resolution animation.\n\nCI also runs a separate synthetic 70-second MP4 assembly smoke test through FFmpeg and checks H.264/AAC, 1080×1920 dimensions, duration, subtitles and audio. Its synthetic sound and static frames only validate the mux/encoding path; they are not a generated episode. A successful MP4 technical validation proves file integrity, timing, dimensions, and audio/subtitle presence. It does not by itself certify feature-film visual quality; watch the full MP4 before adopting this renderer for a series.
