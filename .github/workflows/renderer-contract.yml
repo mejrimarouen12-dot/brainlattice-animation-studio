@@ -86,7 +86,7 @@ jobs:
           BLEND="$RUNNER_TEMP/pip-scene/pip_episode.blend"
           OUT="$RUNNER_TEMP/pip-scene/preview"
           mkdir -p "$OUT"
-          for FRAME in 1 45 62 500 900 1200 1680; do
+          for FRAME in 1 6 45 500 900 1200 1680; do
             "$BLENDER" -b "$BLEND" -o "$OUT/pip_" -f "$FRAME"
           done
           test "$(find "$OUT" -maxdepth 1 -name 'pip_*.png' | wc -l)" -eq 7
