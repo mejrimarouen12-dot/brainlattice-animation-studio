@@ -3,6 +3,7 @@ Run with: blender -b --python blender_episode.py
 No external models, image assets, APIs, or paid services are required.
 """
 import bpy
+import json
 import math
 import os
 from mathutils import Vector
@@ -121,7 +122,7 @@ def set_smooth_keys(obj):
                 kp.handle_right_type = "AUTO_CLAMPED"
 
 
-def build_pip(mats):
+def build_pip(mats, speech_cues=None):
     orange, cream, dark, teal, copper, glass, white, black, inner = mats
     root = bpy.data.objects.new("PIP | character root", None)
     bpy.context.collection.objects.link(root)
@@ -226,16 +227,28 @@ def build_pip(mats):
             key(eye_obj, blink_frame, scale=(base_scale[0], base_scale[1], .008))
             key(eye_obj, blink_frame+2, scale=base_scale)
 
-    # Stylized speech beats: mouth motion follows narration sections, not phonemes.
-    for talk_frame in range(4, 1630, 12):
-        key(speaking_mouth, talk_frame, scale=(.012,.026,.012))
-        key(tongue, talk_frame, scale=(.001,.001,.001))
-        key(speaking_mouth, talk_frame+2, scale=(.105,.035,.082))
-        key(tongue, talk_frame+2, scale=(.048,.012,.020))
-        key(speaking_mouth, talk_frame+6, scale=(.075,.032,.052))
-        key(tongue, talk_frame+6, scale=(.025,.010,.012))
-        key(speaking_mouth, talk_frame+9, scale=(.012,.026,.012))
-        key(tongue, talk_frame+9, scale=(.001,.001,.001))
+    # Mouth activity follows actual generated speech cue intervals.
+    closed_mouth = (.012,.026,.012)
+    closed_tongue = (.001,.001,.001)
+    key(speaking_mouth, 1, scale=closed_mouth)
+    key(tongue, 1, scale=closed_tongue)
+    for cue in speech_cues or []:
+        start_frame = max(1, int(float(cue["start"]) * FPS) + 1)
+        end_frame = min(TOTAL_FRAMES, int(float(cue["end"]) * FPS) + 1)
+        if end_frame <= start_frame:
+            continue
+        key(speaking_mouth, start_frame, scale=closed_mouth)
+        key(tongue, start_frame, scale=closed_tongue)
+        for talk_frame in range(start_frame + 1, end_frame, 8):
+            key(speaking_mouth, talk_frame, scale=(.105,.035,.082))
+            key(tongue, talk_frame, scale=(.048,.012,.020))
+            key(speaking_mouth, min(end_frame, talk_frame+3), scale=(.075,.032,.052))
+            key(tongue, min(end_frame, talk_frame+3), scale=(.025,.010,.012))
+            close_frame = min(end_frame, talk_frame+6)
+            key(speaking_mouth, close_frame, scale=closed_mouth)
+            key(tongue, close_frame, scale=closed_tongue)
+        key(speaking_mouth, end_frame, scale=closed_mouth)
+        key(tongue, end_frame, scale=closed_tongue)
 
     for i, arm in enumerate(arms):
         sign = -1 if i == 0 else 1
@@ -427,7 +440,14 @@ def build_scene():
         key(ember,840,location=(x+.5,y,z+1.2))
         key(ember,1680,location=(x+1.0,y,z+2.2))
 
-    build_pip((mats["orange"],mats["cream"],mats["dark"],mats["teal"],mats["copper"],mats["glass"],mats["white"],mats["black"],mats["inner"]))
+    timing_path = os.path.join(OUT, "caption_timing.json")
+    speech_cues = []
+    if os.path.exists(timing_path):
+        with open(timing_path, "r", encoding="utf-8") as timing_file:
+            speech_cues = json.load(timing_file)
+    if not speech_cues:
+        raise RuntimeError("Speech-timed caption data is required before building Pip's facial animation.")
+    build_pip((mats["orange"],mats["cream"],mats["dark"],mats["teal"],mats["copper"],mats["glass"],mats["white"],mats["black"],mats["inner"]), speech_cues)
 
     def area(name, loc, power, color, size, target):
         data = bpy.data.lights.new(name, "AREA")
