@@ -39,7 +39,7 @@ jobs:
           source = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"])
           code = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"] if cell.get("cell_type") == "code")
           assert "nvidia-smi" in source
-          assert "Five-frame GPU/scene test passed" in source
+          assert "Six-frame GPU/scene test passed" in source
           assert "files.download" in source
           assert "AGNES_API_KEY" not in code
           assert "higgsfield" not in code.lower()
