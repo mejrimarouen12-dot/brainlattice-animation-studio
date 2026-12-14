@@ -79,7 +79,16 @@ def test_ffmpeg_assembles_a_valid_70_second_vertical_mp4(tmp_path: Path, monkeyp
             "-f", "lavfi", "-i", "sine=frequency=48:sample_rate=48000:duration=70",
             "-c:a", "pcm_s16le", str(rumble),
         ])
-        assembler.write_srt(subtitles)
+        timed_captions = [
+            (0.0, 3.5, "Pip explores the volcano."),
+            (3.5, 7.0, "Magma rises through the mountain."),
+        ]
+        assembler.write_srt(subtitles, timed_captions)
+        (destination / "caption_timing.json").write_text(
+            '[{"start":0.0,"end":3.5,"text":"Pip explores the volcano."},'
+            '{"start":3.5,"end":7.0,"text":"Magma rises through the mountain."}]',
+            encoding="utf-8",
+        )
         return voice, bed, subtitles
 
     monkeypatch.setattr(assembler, "make_audio", fake_make_audio)
@@ -90,5 +99,8 @@ def test_ffmpeg_assembles_a_valid_70_second_vertical_mp4(tmp_path: Path, monkeyp
     assert report["resolution"] == "1080x1920"
     assert report["video_codec"] == "h264"
     assert report["audio_codec"] == "aac"
+    assert report["fps"] == 24
+    assert report["audio_duration_seconds"] >= 69.5
+    assert report["subtitle_cues"] == 2
     assert report["checks"] and all(report["checks"].values())
     assert output.exists() and output.stat().st_size > 1_000_000
