@@ -12,7 +12,7 @@ This branch adds an independent Blender/Cycles renderer for the first Pip episod
 
 ## Run in a free Colab session
 
-Open \`colab/BrainLattice_Free_Blender_Render.ipynb\` in Google Colab. Select a free GPU runtime, then use **Runtime → Run all**. It downloads the official Blender 4.5.17 Linux build, creates the scene, renders six GPU test frames (intro close-up, pull-back, magma cutaway, crater, eruption, and closing character shot), renders the full animation, assembles the MP4, and offers the resulting file for download.
+Open \`colab/BrainLattice_Free_Blender_Render.ipynb\` in Google Colab. Select a free GPU runtime, then use **Runtime → Run all**. It downloads the official Blender 4.5.17 Linux build, creates the scene, renders seven GPU test frames (intro close-up, pull-back, talking-mouth check, magma cutaway, crater, eruption, and closing character shot), renders the full animation, assembles the MP4, and offers the resulting file for download.
 
 Google Colab's free GPU is not guaranteed and limits fluctuate. Free sessions are interactive and may terminate; this is a user-started notebook workflow, not an always-on private server. No paid plan, card, API key, or paid fallback is used. If Colab does not assign a GPU, the notebook stops before rendering instead of spending hours on CPU.
 
