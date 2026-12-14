@@ -272,11 +272,33 @@ def build_scene():
         "inner": material("Pip | ear russet", (.34,.075,.045), .75),
         "rock": material("Basalt | charcoal stone", (.052,.071,.095), .93),
         "rock2": material("Basalt | cool slate", (.12,.17,.21), .87),
-        "lava": material("Magma | molten orange", (.95,.10,.008), .25, 0, (.9,.035,.002), 2.2),
-        "lava2": material("Magma | hot gold core", (1,.45,.015), .24, 0, (1,.12,.004), 3.2),
+        "lava": material("Magma | molten orange", (.95,.10,.008), .25, 0, (.9,.035,.002), .85),
+        "lava2": material("Magma | hot gold core", (1,.45,.015), .24, 0, (1,.12,.004), 1.25),
         "smoke": material("Ash cloud", (.20,.24,.29), .98),
         "crystal": material("Obsidian crystal", (.035,.10,.16), .22, .45),
     }
+
+    # Procedural basalt grain keeps the mountain from reading as a smooth cone.
+    for rock_mat in (mats["rock"], mats["rock2"]):
+        rock_nodes = rock_mat.node_tree.nodes
+        rock_links = rock_mat.node_tree.links
+        rock_bsdf = rock_nodes.get("Principled BSDF")
+        rock_noise = rock_nodes.new("ShaderNodeTexNoise")
+        rock_noise.inputs["Scale"].default_value = 5.2
+        rock_noise.inputs["Detail"].default_value = 6.0
+        rock_noise.inputs["Roughness"].default_value = 0.72
+        rock_ramp = rock_nodes.new("ShaderNodeValToRGB")
+        rock_ramp.color_ramp.elements[0].position = 0.22
+        rock_ramp.color_ramp.elements[0].color = (0.025, 0.038, 0.050, 1)
+        rock_ramp.color_ramp.elements[1].position = 0.78
+        rock_ramp.color_ramp.elements[1].color = (0.18, 0.22, 0.25, 1)
+        rock_bump = rock_nodes.new("ShaderNodeBump")
+        rock_bump.inputs["Strength"].default_value = 0.28
+        rock_bump.inputs["Distance"].default_value = 0.18
+        rock_links.new(rock_noise.outputs["Fac"], rock_ramp.inputs["Fac"])
+        rock_links.new(rock_ramp.outputs["Color"], rock_bsdf.inputs["Base Color"])
+        rock_links.new(rock_noise.outputs["Fac"], rock_bump.inputs["Height"])
+        rock_links.new(rock_bump.outputs["Normal"], rock_bsdf.inputs["Normal"])
 
     ground = bpy.data.materials.new("Ground | layered volcanic soil")
     ground.diffuse_color = (.035,.055,.07,1)
