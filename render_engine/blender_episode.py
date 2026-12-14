@@ -507,8 +507,15 @@ def build_scene():
         cam.keyframe_insert(data_path="location", frame=frame)
         cam.keyframe_insert(data_path="rotation_euler", frame=frame)
     set_smooth_keys(cam)
+    # Widen the eruption shot to include the summit, lava fountains and Pip together.
+    for frame, lens in (
+        (1, 38), (910, 38), (911, 38), (1120, 38),
+        (1121, 30), (1390, 30), (1391, 38), (1680, 38)
+    ):
+        cam.data.lens = lens
+        cam.data.keyframe_insert(data_path="lens", frame=frame)
 
-    # Fail the build if Pip's face is outside the portrait frame in any key story beat.
+    # Fail the build if Pip's face or the key eruption landmark is outside the portrait frame.
     pip_face = bpy.data.objects.get("Pip | fox head")
     if pip_face is None:
         raise RuntimeError("Pip face mesh is missing; framing validation cannot run.")
@@ -549,16 +556,31 @@ def build_scene():
             )
         if frame in full_body_frames:
             height_ratio = bounds["top"] - bounds["bottom"]
+            minimum_height = 0.18 if frame == 1200 else 0.22
             if not (
                 bounds["left"] >= 0.025 and bounds["right"] <= 0.975
                 and bounds["bottom"] >= 0.035 and bounds["top"] <= 0.965
-                and height_ratio >= 0.22
+                and height_ratio >= minimum_height
             ):
                 raise RuntimeError(
                     f"Pip's full body is clipped or too small at frame {frame}: "
-                    f"bounds={bounds}, height={height_ratio:.3f}"
+                    f"bounds={bounds}, height={height_ratio:.3f}, minimum={minimum_height:.3f}"
                 )
-    print("PIP_CHARACTER_FRAMING", json.dumps(framing))
+        if frame == 1200:
+            eruption_point = world_to_camera_view(scene, cam, Vector((0.0, 2.0, 15.1)))
+            framing[str(frame)]["eruption"] = [
+                round(float(eruption_point.x), 3),
+                round(float(eruption_point.y), 3),
+                round(float(eruption_point.z), 3),
+            ]
+            if eruption_point.z <= 0 or not (
+                0.04 <= eruption_point.x <= 0.96 and 0.06 <= eruption_point.y <= 0.96
+            ):
+                raise RuntimeError(
+                    "The active lava fountain is outside the eruption shot: "
+                    f"x={eruption_point.x:.3f}, y={eruption_point.y:.3f}, depth={eruption_point.z:.3f}"
+                )
+    print("PIP_AND_ERUPTION_FRAMING", json.dumps(framing))
     scene.frame_set(1)
 
     scene["brainlattice_topic"] = TOPIC
