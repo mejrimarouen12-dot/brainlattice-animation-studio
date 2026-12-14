@@ -1,18 +1,18 @@
 # BrainLattice independent 3D render path
 
-This branch adds an independent Blender/Cycles renderer for the first Pip episode, **Why Do Volcanoes Erupt?** It does not call Agnes, Runway, Higgsfield, or any paid generation API. Pip is a repeatable procedural 3D character assembled from named parts and animated control groups; the volcano, cutaway magma chamber, gas bubbles, ash plume, lava channels, lighting, and camera shots are created inside Blender.
+This branch adds an independent Blender/Cycles renderer for the first Pip episode, **Why Do Volcanoes Erupt?** It does not call Agnes, Runway, Higgsfield, or any paid generation API. Pip is a repeatable procedural 3D fox with a clear face, aviator goggles, teal backpack, tail, blinking eyes and animated body/head/arm/leg/tail controls. The opening begins on a face-readable close-up, pulls back to reveal the volcano, and returns to a three-quarter Pip hero shot. The volcano, front-facing magma cutaway, gas bubbles, ash plume, lava channels, textured basalt, lighting and camera shots are created inside Blender.
 
 ## Render contract
 
 - Native vertical render: 1080 × 1920, 24 fps, 70 seconds (1,680 frames).
 - Blender 4.5 LTS Cycles with NVIDIA GPU via OptiX/CUDA. There is deliberately no silent CPU fallback.
 - English voice: Edge TTS \`en-US-AvaNeural\`.
-- Timed burned-in English subtitles, procedural ambient bed and eruption rumble.
+- Timed burned-in English subtitles, procedural ambient bed and eruption rumble. Facial animation is a blink and smile, not phoneme-level lip-sync.
 - MP4: H.264 video + AAC audio, validated using \`ffprobe\` before the notebook reports \`PRODUCTION_COMPLETE\`.
 
 ## Run in a free Colab session
 
-Open \`colab/BrainLattice_Free_Blender_Render.ipynb\` in Google Colab. Select a free GPU runtime, then use **Runtime → Run all**. It downloads the official Blender 4.5.17 Linux build, creates the scene, renders six GPU test frames, renders the full animation, assembles the MP4, and offers the resulting file for download.
+Open \`colab/BrainLattice_Free_Blender_Render.ipynb\` in Google Colab. Select a free GPU runtime, then use **Runtime → Run all**. It downloads the official Blender 4.5.17 Linux build, creates the scene, renders six GPU test frames (intro close-up, pull-back, magma cutaway, crater, eruption, and closing character shot), renders the full animation, assembles the MP4, and offers the resulting file for download.
 
 Google Colab's free GPU is not guaranteed and limits fluctuate. Free sessions are interactive and may terminate; this is a user-started notebook workflow, not an always-on private server. No paid plan, card, API key, or paid fallback is used. If Colab does not assign a GPU, the notebook stops before rendering instead of spending hours on CPU.
 
