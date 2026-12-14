@@ -37,6 +37,9 @@ jobs:
           import json
           from pathlib import Path
           notebook = json.loads(Path("colab/BrainLattice_Free_Blender_Render.ipynb").read_text())
+          for index, cell in enumerate(notebook["cells"]):
+              if cell.get("cell_type") == "code":
+                  compile("".join(cell.get("source", [])), f"notebook-cell-{index}", "exec")
           source = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"])
           code = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"] if cell.get("cell_type") == "code")
           assert "nvidia-smi" in source
@@ -51,7 +54,7 @@ jobs:
           assert "AGNES_API_KEY" not in code
           assert "higgsfield" not in code.lower()
           assert "runway" not in code.lower()
-          print("Notebook contract OK")
+          print("Notebook contract and every executable cell syntax OK")
           PY
       - name: Ensure FFmpeg dependencies are available
         run: |
