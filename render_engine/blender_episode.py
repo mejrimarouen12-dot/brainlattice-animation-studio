@@ -225,7 +225,7 @@ def build_scene():
     scene.cycles.use_adaptive_sampling = True
     scene.cycles.adaptive_threshold = 0.045
     scene.cycles.use_denoising = True
-    scene.cycles.denoiser = "OPTIX"
+    scene.cycles.denoiser = "OPENIMAGEDENOISE"
     scene.render.resolution_x = WIDTH
     scene.render.resolution_y = HEIGHT
     scene.render.resolution_percentage = 100
@@ -449,8 +449,10 @@ def build_scene():
         if not selected_backend:
             raise RuntimeError("No supported NVIDIA OptiX/CUDA device found. Enable a free Colab GPU runtime; CPU fallback is intentionally disabled.")
         scene.cycles.device = "GPU"
-        if selected_backend != "OPTIX":
-            scene.cycles.denoiser = "OPENIMAGEDENOISE"
+        # Enable OptiX denoising only when this Blender build exposes that enum.
+        denoiser_modes = scene.cycles.bl_rna.properties["denoiser"].enum_items.keys()
+        if selected_backend == "OPTIX" and "OPTIX" in denoiser_modes:
+            scene.cycles.denoiser = "OPTIX"
     bpy.ops.wm.save_userpref()
     scene.frame_set(1)
     bpy.ops.wm.save_as_mainfile(filepath=BLEND_PATH)
