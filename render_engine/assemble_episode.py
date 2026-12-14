@@ -126,6 +126,10 @@ def make_audio(work: Path) -> tuple[Path, Path, Path]:
     rumble = work / "eruption_rumble.wav"
     subtitles = work / "captions.srt"
     webvtt = work / "narration.vtt"
+    timing_json = work / "caption_timing.json"
+    cached = (voice, music, rumble, subtitles, webvtt, timing_json)
+    if all(path.exists() and path.stat().st_size > 100 for path in cached):
+        return voice, music, subtitles
     edge_tts = shutil.which("edge-tts")
     if not edge_tts:
         raise RuntimeError("edge-tts is missing. Install it with: pip install edge-tts")
@@ -259,9 +263,20 @@ def main() -> int:
     parser.add_argument("--frames", default="/content/brainlattice_job/frames")
     parser.add_argument("--work", default="/content/brainlattice_job")
     parser.add_argument("--output", default="/content/brainlattice_job/BrainLattice_Pip_Volcano.mp4")
+    parser.add_argument("--prepare-audio", action="store_true", help="Generate narration, speech-timed captions and sound assets only")
     args = parser.parse_args()
     work = Path(args.work)
     work.mkdir(parents=True, exist_ok=True)
+    if args.prepare_audio:
+        voice, music, subtitles = make_audio(work)
+        timing = json.loads((work / "caption_timing.json").read_text(encoding="utf-8"))
+        print(json.dumps({
+            "status": "AUDIO_READY",
+            "voice": str(voice),
+            "caption_cues": len(timing),
+            "captions": str(subtitles),
+        }, indent=2))
+        return 0
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     missing = [item for item in ("ffmpeg", "ffprobe") if not shutil.which(item)]
