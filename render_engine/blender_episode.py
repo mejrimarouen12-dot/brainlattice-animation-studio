@@ -227,7 +227,7 @@ def build_pip(mats):
             key(eye_obj, blink_frame+2, scale=base_scale)
 
     # Stylized speech beats: mouth motion follows narration sections, not phonemes.
-    for talk_frame in range(58, 1630, 12):
+    for talk_frame in range(4, 1630, 12):
         key(speaking_mouth, talk_frame, scale=(.012,.026,.012))
         key(tongue, talk_frame, scale=(.001,.001,.001))
         key(speaking_mouth, talk_frame+2, scale=(.105,.035,.082))
