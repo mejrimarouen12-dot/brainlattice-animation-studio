@@ -448,7 +448,7 @@ def build_scene():
             speech_cues = json.load(timing_file)
     if not speech_cues:
         raise RuntimeError("Speech-timed caption data is required before building Pip's facial animation.")
-    build_pip((mats["orange"],mats["cream"],mats["dark"],mats["teal"],mats["copper"],mats["glass"],mats["white"],mats["black"],mats["inner"]), speech_cues)
+    pip_root = build_pip((mats["orange"],mats["cream"],mats["dark"],mats["teal"],mats["copper"],mats["glass"],mats["white"],mats["black"],mats["inner"]), speech_cues)
 
     def area(name, loc, power, color, size, target):
         data = bpy.data.lights.new(name, "AREA")
@@ -488,16 +488,16 @@ def build_scene():
         (191, (-4,-22,7.0), (-1.5,-6.0,3.2)),
         (430, (-4,-20,7.0), (-1.5,-6.0,3.2)),
         # Tight detail on the chamber and rising magma conduit.
-        (431, (-4,-20,7.0), (-1.5,-6.0,3.2)),
-        (670, (-4,-20,7.0), (-1.5,-6.0,4.2)),
+        (431, (-4,-20,7.0), (-3.0,-6.0,3.2)),)
+        (670, (-4,-20,7.0), (-3.0,-6.0,4.2)),)
         # Follow the conduit upward while keeping Pip's face in the lower safe area.
-        (671, (-6.0,-21.0,8.5), (-1.5,-2.0,4.9)),
-        (910, (-6.0,-21.0,8.5), (-1.5,-2.0,4.9)),
+        (671, (-6.0,-21.0,8.5), (-3.0,-2.0,3.6)),)
+        (910, (-6.0,-21.0,8.5), (-3.0,-2.0,3.6)),)
         # Eruption wide shots retain Pip as a visible foreground guide, not a tiny corner prop.
-        (911, (-6.0,-24.0,11.5), (-1.5,-0.5,5.7)),
-        (1120, (-6.0,-24.0,11.5), (-1.5,-0.5,5.7)),
-        (1121, (-6.5,-25.0,12.0), (-1.5,0.5,5.2)),
-        (1390, (-6.5,-25.0,12.0), (-1.5,0.5,5.2)),
+        (911, (-6.0,-24.0,11.5), (-3.0,-0.5,4.8)),)
+        (1120, (-6.0,-24.0,11.5), (-3.0,-0.5,4.8)),)
+        (1121, (-6.5,-25.0,12.0), (-3.0,0.5,4.3)),)
+        (1390, (-6.5,-25.0,12.0), (-3.0,0.5,4.3)),)
         # Return to a face-readable Pip hero shot for the closing question.
         (1391, (-3.6,-18,4.4), (-3.6,-5.7,2.4)),
         # Ease into a three-quarter finale so the backpack and tail edge read too.
@@ -515,17 +515,52 @@ def build_scene():
     if pip_face is None:
         raise RuntimeError("Pip face mesh is missing; framing validation cannot run.")
     framing = {}
+    full_body_frames = {500, 900, 1200}
     for frame in (1, 45, 500, 900, 1200, 1680):
         scene.frame_set(frame)
         bpy.context.view_layer.update()
-        point = world_to_camera_view(scene, cam, pip_face.matrix_world.translation)
-        framing[str(frame)] = [round(float(point.x), 3), round(float(point.y), 3), round(float(point.z), 3)]
-        if point.z <= 0 or not (0.03 <= point.x <= 0.97 and 0.10 <= point.y <= 0.97):
+        face_point = world_to_camera_view(scene, cam, pip_face.matrix_world.translation)
+        projected = []
+        stack = [pip_root]
+        while stack:
+            parent = stack.pop()
+            stack.extend(list(parent.children))
+            if parent.type != "MESH":
+                continue
+            for corner in parent.bound_box:
+                world_corner = parent.matrix_world @ Vector(corner)
+                p = world_to_camera_view(scene, cam, world_corner)
+                if p.z > 0:
+                    projected.append((float(p.x), float(p.y)))
+        if not projected:
+            raise RuntimeError(f"No visible Pip mesh bounds at frame {frame}.")
+        bounds = {
+            "left": min(p[0] for p in projected),
+            "right": max(p[0] for p in projected),
+            "bottom": min(p[1] for p in projected),
+            "top": max(p[1] for p in projected),
+        }
+        framing[str(frame)] = {
+            "face": [round(float(face_point.x), 3), round(float(face_point.y), 3)],
+            "body": {key: round(value, 3) for key, value in bounds.items()},
+        }
+        if face_point.z <= 0 or not (0.04 <= face_point.x <= 0.96 and 0.22 <= face_point.y <= 0.93):
             raise RuntimeError(
-                f"Pip's face is outside the portrait safe frame at frame {frame}: "
-                f"x={point.x:.3f}, y={point.y:.3f}, depth={point.z:.3f}"
+                f"Pip's face lacks portrait safe margin at frame {frame}: "
+                f"x={face_point.x:.3f}, y={face_point.y:.3f}, depth={face_point.z:.3f}"
             )
-    print("PIP_FACE_FRAMING", json.dumps(framing))
+        if frame in full_body_frames:
+            height_ratio = bounds["top"] - bounds["bottom"]
+            if not (
+                bounds["left"] >= 0.025 and bounds["right"] <= 0.975
+                and bounds["bottom"] >= 0.035 and bounds["top"] <= 0.965
+                and height_ratio >= 0.22
+            ):
+                raise RuntimeError(
+                    f"Pip's full body is clipped or too small at frame {frame}: "
+                    f"bounds={bounds}, height={height_ratio:.3f}"
+                )
+    print("PIP_CHARACTER_FRAMING", json.dumps(framing))
     scene.frame_set(1)
 
     scene["brainlattice_topic"] = TOPIC
