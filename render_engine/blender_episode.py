@@ -479,28 +479,26 @@ def build_scene():
     cam.data.lens = 38
     cam.data.sensor_fit = "VERTICAL"
     shots = [
-        # Establishing composition: Pip foreground, volcano background.
-        # Open on a face-readable Pip close-up, then pull back to reveal the volcano.
+        # Opening close-up: establish Pip's face and expression.
         (1, (-3.6,-15,4.1), (-3.6,-6.5,2.4)),
         (45, (-3,-22,5.8), (-2,0,5.2)),
         (190, (-3,-22,5.8), (-2,0,5.2)),
-        # Reveal the front-facing cutaway instead of aiming through the mountain.
+        # Reveal the front-facing cutaway.
         (191, (-4,-22,7.0), (-1.5,-6.0,3.2)),
         (430, (-4,-20,7.0), (-1.5,-6.0,3.2)),
-        # Tight detail on the chamber and rising magma conduit.
-        (431, (-4,-20,7.0), (-3.0,-6.0,3.2)),)
-        (670, (-4,-20,7.0), (-3.0,-6.0,4.2)),)
-        # Follow the conduit upward while keeping Pip's face in the lower safe area.
-        (671, (-6.0,-21.0,8.5), (-3.0,-2.0,3.6)),)
-        (910, (-6.0,-21.0,8.5), (-3.0,-2.0,3.6)),)
-        # Eruption wide shots retain Pip as a visible foreground guide, not a tiny corner prop.
-        (911, (-6.0,-24.0,11.5), (-3.0,-0.5,4.8)),)
-        (1120, (-6.0,-24.0,11.5), (-3.0,-0.5,4.8)),)
-        (1121, (-6.5,-25.0,12.0), (-3.0,0.5,4.3)),)
-        (1390, (-6.5,-25.0,12.0), (-3.0,0.5,4.3)),)
+        # Medium story shots: shift the target toward Pip so the full fox stays inside frame.
+        (431, (-4,-20,7.0), (-3.0,-6.0,3.2)),
+        (670, (-4,-20,7.0), (-3.0,-6.0,4.2)),
+        # Follow the conduit upward without cutting Pip's feet.
+        (671, (-6.0,-21.0,8.5), (-3.0,-2.0,3.6)),
+        (910, (-6.0,-21.0,8.5), (-3.0,-2.0,3.6)),
+        # Eruption shots: volcano dominates, but Pip remains a complete foreground guide.
+        (911, (-6.0,-24.0,11.5), (-3.0,-0.5,4.8)),
+        (1120, (-6.0,-24.0,11.5), (-3.0,-0.5,4.8)),
+        (1121, (-6.5,-25.0,12.0), (-3.0,0.5,4.3)),
+        (1390, (-6.5,-25.0,12.0), (-3.0,0.5,4.3)),
         # Return to a face-readable Pip hero shot for the closing question.
         (1391, (-3.6,-18,4.4), (-3.6,-5.7,2.4)),
-        # Ease into a three-quarter finale so the backpack and tail edge read too.
         (1680, (-7.0,-17.0,4.4), (-3.6,-5.7,2.4)),
     ]
     for frame, loc, target in shots:
