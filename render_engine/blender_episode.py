@@ -427,7 +427,9 @@ def build_scene():
     cam.data.sensor_fit = "VERTICAL"
     shots = [
         # Establishing composition: Pip foreground, volcano background.
-        (1, (-3,-22,5.8), (-2,0,5.2)),
+        # Open on a face-readable Pip close-up, then pull back to reveal the volcano.
+        (1, (-3.6,-15,4.1), (-3.6,-6.5,2.4)),
+        (45, (-3,-22,5.8), (-2,0,5.2)),
         (190, (-3,-22,5.8), (-2,0,5.2)),
         # Reveal the front-facing cutaway instead of aiming through the mountain.
         (191, (3,-22,6.8), (0,-6.2,3.4)),
