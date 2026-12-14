@@ -66,7 +66,7 @@ jobs:
       - name: Build scene in explicit CPU test mode
         env:
           BL_TEST_CPU: "1"
-          BL_OUTPUT_DIR: $RUNNER_TEMP/pip-scene
+          BL_OUTPUT_DIR: ${{ runner.temp }}/pip-scene
           BL_WIDTH: "540"
           BL_HEIGHT: "960"
         run: |
@@ -86,6 +86,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: pip-blender-scene-smoke-preview
-          path: $RUNNER_TEMP/pip-scene/preview/*.png
+          path: ${{ runner.temp }}/pip-scene/preview/*.png
           if-no-files-found: error
           retention-days: 7
