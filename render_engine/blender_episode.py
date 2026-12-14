@@ -154,6 +154,14 @@ def build_pip(mats):
         .028, dark
     )
     smile.parent = head
+    speaking_mouth = sphere(
+        "Pip | animated speaking mouth",
+        (0, -.775, -.345), (.012, .026, .012), dark, head, 24, 16
+    )
+    tongue = sphere(
+        "Pip | speaking tongue",
+        (0, -.802, -.385), (.001, .001, .001), inner, head, 20, 12
+    )
     eyes_to_blink = []
     for side in (-1, 1):
         ear = cone("Pip | pointed ear", (side*.48, .0, .62), .28, .035, .78, orange, 40)
@@ -218,6 +226,17 @@ def build_pip(mats):
             key(eye_obj, blink_frame, scale=(base_scale[0], base_scale[1], .008))
             key(eye_obj, blink_frame+2, scale=base_scale)
 
+    # Stylized speech beats: mouth motion follows narration sections, not phonemes.
+    for talk_frame in range(58, 1630, 12):
+        key(speaking_mouth, talk_frame, scale=(.012,.026,.012))
+        key(tongue, talk_frame, scale=(.001,.001,.001))
+        key(speaking_mouth, talk_frame+2, scale=(.105,.035,.082))
+        key(tongue, talk_frame+2, scale=(.048,.012,.020))
+        key(speaking_mouth, talk_frame+6, scale=(.075,.032,.052))
+        key(tongue, talk_frame+6, scale=(.025,.010,.012))
+        key(speaking_mouth, talk_frame+9, scale=(.012,.026,.012))
+        key(tongue, talk_frame+9, scale=(.001,.001,.001))
+
     for i, arm in enumerate(arms):
         sign = -1 if i == 0 else 1
         for frame, angle in [(1,0),(130,sign*.62),(220,0),(440,sign*.35),(600,0),(880,sign*.55),(1080,0),(1260,sign*.75),(1420,0),(1600,sign*.35),(1680,0)]:
@@ -228,7 +247,7 @@ def build_pip(mats):
             key(leg, frame, rotation=(angle,0,0))
     for frame, angle in [(1,0),(200,.22),(440,-.18),(720,.24),(980,-.18),(1240,.36),(1480,-.12),(1680,.20)]:
         key(tail, frame, rotation=(angle*.4,0,angle))
-    for obj in [root, body, head, tail] + arms + legs + [eye[0] for eye in eyes_to_blink]:
+    for obj in [root, body, head, tail, speaking_mouth, tongue] + arms + legs + [eye[0] for eye in eyes_to_blink]:
         set_smooth_keys(obj)
     return root
 
