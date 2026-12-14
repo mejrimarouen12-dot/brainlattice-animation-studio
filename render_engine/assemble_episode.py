@@ -47,7 +47,7 @@ def run(cmd: list[str]) -> subprocess.CompletedProcess:
 def probe(path: Path) -> dict:
     result = run([
         "ffprobe", "-v", "error", "-show_entries",
-        "format=duration,size:stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate,channels",
+        "format=duration,size:stream=codec_type,codec_name,width,height,r_frame_rate,avg_frame_rate,sample_rate,channels,duration,nb_frames",
         "-of", "json", str(path)
     ])
     return json.loads(result.stdout)
@@ -61,9 +61,68 @@ def srt_time(seconds: float) -> str:
     return f"{hours:02}:{minutes:02}:{secs:02},{ms:03}"
 
 
-def write_srt(path: Path) -> None:
+def parse_vtt_time(value: str) -> float:
+    value = value.strip().replace(",", ".")
+    parts = value.split(":")
+    if len(parts) == 2:
+        hours, minutes, seconds = 0, int(parts[0]), float(parts[1])
+    elif len(parts) == 3:
+        hours, minutes, seconds = int(parts[0]), int(parts[1]), float(parts[2])
+    else:
+        raise ValueError(f"Invalid WebVTT timestamp: {value}")
+    return hours * 3600 + minutes * 60 + seconds
+
+
+def parse_vtt_captions(path: Path) -> list[tuple[float, float, str]]:
+    import re
+    raw = path.read_text(encoding="utf-8-sig")
+    cues = []
+    blocks = re.split(r"\n\s*\n", raw.replace("\r\n", "\n").strip())
+    for block in blocks:
+        lines = [line.strip() for line in block.split("\n") if line.strip()]
+        timing_index = next((i for i, line in enumerate(lines) if "-->" in line), None)
+        if timing_index is None:
+            continue
+        left, right = [part.strip().split()[0] for part in lines[timing_index].split("-->", 1)]
+        start, end = parse_vtt_time(left), parse_vtt_time(right)
+        text_lines = lines[timing_index + 1:]
+        text = " ".join(text_lines)
+        text = re.sub(r"</?v(?:\s+[^>]*)?>", "", text, flags=re.IGNORECASE)
+        text = re.sub(r"<[^>]+>", "", text)
+        text = re.sub(r"\s+", " ", text).strip()
+        if end > start and text:
+            cues.append((start, end, text))
+    if not cues:
+        raise RuntimeError("Edge TTS did not return usable word-timed WebVTT subtitles.")
+    return cues
+
+
+def captions_from_vtt(path: Path) -> list[tuple[float, float, str]]:
+    words = []
+    for start, end, text in parse_vtt_captions(path):
+        for word in text.split():
+            words.append((start, end, word))
+    grouped = []
+    current = []
+    start = end = 0.0
+    for word_start, word_end, word in words:
+        candidate = " ".join([item[2] for item in current] + [word])
+        pause = word_start - end if current else 0.0
+        if current and (len(current) >= 6 or len(candidate) > 42 or pause > 0.65):
+            grouped.append((start, end, " ".join(item[2] for item in current)))
+            current = []
+        if not current:
+            start = word_start
+        current.append((word_start, word_end, word))
+        end = max(end, word_end)
+    if current:
+        grouped.append((start, end, " ".join(item[2] for item in current)))
+    return [(max(0.0, a), min(DURATION, b), text) for a, b, text in grouped if b > a and a < DURATION]
+
+
+def write_srt(path: Path, captions: list[tuple[float, float, str]]) -> None:
     rows = []
-    for index, (start, end, caption) in enumerate(CAPTIONS, 1):
+    for index, (start, end, caption) in enumerate(captions, 1):
         rows.append(f"{index}\n{srt_time(start)} --> {srt_time(end)}\n{caption}\n")
     path.write_text("\n".join(rows), encoding="utf-8")
 
@@ -78,10 +137,14 @@ def make_audio(work: Path) -> tuple[Path, Path, Path]:
     music = work / "ambient_bed.wav"
     rumble = work / "eruption_rumble.wav"
     subtitles = work / "captions.srt"
+    webvtt = work / "narration.vtt"
     edge_tts = shutil.which("edge-tts")
     if not edge_tts:
         raise RuntimeError("edge-tts is missing. Install it with: pip install edge-tts")
-    run([edge_tts, "--voice", VOICE, "--rate=-7%", "--text", NARRATION, "--write-media", str(voice)])
+    run([
+        edge_tts, "--voice", VOICE, "--rate=-7%", "--text", NARRATION,
+        "--write-media", str(voice), "--write-subtitles", str(webvtt)
+    ])
     if not voice.exists() or voice.stat().st_size < 15_000:
         raise RuntimeError("Narration generation returned an unexpectedly small audio file")
 
@@ -104,7 +167,12 @@ def make_audio(work: Path) -> tuple[Path, Path, Path]:
         "volume=0.35,adelay=47000|47000,apad=pad_dur=70,atrim=duration=70",
         "-t", str(DURATION), "-c:a", "pcm_s16le", str(rumble)
     ])
-    write_srt(subtitles)
+    timed_captions = captions_from_vtt(webvtt)
+    write_srt(subtitles, timed_captions)
+    (work / "caption_timing.json").write_text(
+        json.dumps([{"start": a, "end": b, "text": text} for a, b, text in timed_captions], indent=2),
+        encoding="utf-8"
+    )
     return voice, music, subtitles
 
 
@@ -159,12 +227,22 @@ def assemble(frames: Path, output: Path, work: Path) -> dict:
     audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
     duration = float(result.get("format", {}).get("duration", 0))
     size = int(result.get("format", {}).get("size", 0))
+    frame_rate = (video or {}).get("avg_frame_rate", "0/1")
+    try:
+        fps_value = float(frame_rate.split("/")[0]) / float(frame_rate.split("/")[1])
+    except (ValueError, ZeroDivisionError, IndexError):
+        fps_value = 0.0
+    audio_seconds = float((audio or {}).get("duration", 0) or 0)
     checks = {
         "duration_at_least_60s": duration >= 60,
         "vertical_1080x1920": bool(video and video.get("width") == WIDTH and video.get("height") == HEIGHT),
         "h264_video": bool(video and video.get("codec_name") == "h264"),
+        "fps_24": abs(fps_value - FPS) < 0.02,
         "aac_audio": bool(audio and audio.get("codec_name") == "aac"),
+        "audio_48khz_stereo": bool(audio and int(audio.get("sample_rate", 0)) == 48000 and int(audio.get("channels", 0)) == 2),
+        "audio_track_covers_episode": audio_seconds >= 69.5,
         "captions_present": subtitles.exists() and subtitles.stat().st_size > 100,
+        "caption_timing_present": (work / "caption_timing.json").exists(),
         "narration_present": voice.exists() and voice.stat().st_size > 15_000,
         "output_size_over_1mb": size > 1_000_000,
     }
@@ -175,6 +253,9 @@ def assemble(frames: Path, output: Path, work: Path) -> dict:
         "resolution": f"{video.get('width')}x{video.get('height')}" if video else None,
         "video_codec": video.get("codec_name") if video else None,
         "audio_codec": audio.get("codec_name") if audio else None,
+        "fps": round(fps_value, 3),
+        "audio_duration_seconds": round(audio_seconds, 3),
+        "subtitle_cues": len(json.loads((work / "caption_timing.json").read_text())) if (work / "caption_timing.json").exists() else 0,
         "video_encoder": video_encoder,
         "size_bytes": size,
         "checks": checks,
