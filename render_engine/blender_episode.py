@@ -449,6 +449,12 @@ def build_scene():
     if not speech_cues:
         raise RuntimeError("Speech-timed caption data is required before building Pip's facial animation.")
     pip_root = build_pip((mats["orange"],mats["cream"],mats["dark"],mats["teal"],mats["copper"],mats["glass"],mats["white"],mats["black"],mats["inner"]), speech_cues)
+    # Pip steps slightly toward camera for the eruption reveal, keeping the character readable in the wide composition.
+    key(pip_root, 1120, scale=(1.0, 1.0, 1.0))
+    key(pip_root, 1121, scale=(1.25, 1.25, 1.25))
+    key(pip_root, 1390, scale=(1.25, 1.25, 1.25))
+    key(pip_root, 1391, scale=(1.0, 1.0, 1.0))
+    set_smooth_keys(pip_root)
 
     def area(name, loc, power, color, size, target):
         data = bpy.data.lights.new(name, "AREA")
@@ -510,7 +516,7 @@ def build_scene():
     # Widen the eruption shot to include the summit, lava fountains and Pip together.
     for frame, lens in (
         (1, 38), (910, 38), (911, 38), (1120, 38),
-        (1121, 30), (1390, 30), (1391, 38), (1680, 38)
+        (1121, 22.5), (1390, 22.5), (1391, 38), (1680, 38)
     ):
         cam.data.lens = lens
         cam.data.keyframe_insert(data_path="lens", frame=frame)
