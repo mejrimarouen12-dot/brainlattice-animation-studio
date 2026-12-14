@@ -154,6 +154,7 @@ def build_pip(mats):
         .028, dark
     )
     smile.parent = head
+    eyes_to_blink = []
     for side in (-1, 1):
         ear = cone("Pip | pointed ear", (side*.48, .0, .62), .28, .035, .78, orange, 40)
         ear.parent = head
@@ -163,9 +164,14 @@ def build_pip(mats):
         inner_ear.parent = head
         inner_ear.location = (side*.48, -.12, .67)
         inner_ear.rotation_euler[1] = -side*.20
-        sphere("Pip | eye white", (side*.29, -.535, .11), (.18,.09,.22), white, head)
-        sphere("Pip | eye pupil", (side*.29, -.615, .09), (.087,.045,.13), black, head)
-        sphere("Pip | eye sparkle", (side*.265, -.658, .15), (.035,.02,.045), white, head, 16, 12)
+        eye_white = sphere("Pip | eye white", (side*.29, -.535, .11), (.18,.09,.22), white, head)
+        eye_pupil = sphere("Pip | eye pupil", (side*.29, -.615, .09), (.087,.045,.13), black, head)
+        eye_sparkle = sphere("Pip | eye sparkle", (side*.265, -.658, .15), (.035,.02,.045), white, head, 16, 12)
+        eyes_to_blink.extend([
+            (eye_white, (.18,.09,.22)),
+            (eye_pupil, (.087,.045,.13)),
+            (eye_sparkle, (.035,.02,.045)),
+        ])
         bpy.ops.mesh.primitive_torus_add(major_segments=40, minor_segments=12, location=(0,0,0), major_radius=.225, minor_radius=.045)
         rim = bpy.context.object
         rim.name = "Pip | aviator goggle rim"
@@ -205,6 +211,13 @@ def build_pip(mats):
         key(body, frame, location=(0,0,z))
     for frame, y in [(1,0),(110,-.20),(210,.12),(360,-.15),(520,.10),(760,-.12),(1000,.08),(1250,-.12),(1450,.16),(1680,0)]:
         key(head, frame, rotation=(0,0,y))
+    # Brief synchronized blinks add life without relying on external facial rigs.
+    for eye_obj, base_scale in eyes_to_blink:
+        for blink_frame in (75, 300, 540, 810, 1090, 1450, 1630):
+            key(eye_obj, blink_frame-2, scale=base_scale)
+            key(eye_obj, blink_frame, scale=(base_scale[0], base_scale[1], .008))
+            key(eye_obj, blink_frame+2, scale=base_scale)
+
     for i, arm in enumerate(arms):
         sign = -1 if i == 0 else 1
         for frame, angle in [(1,0),(130,sign*.62),(220,0),(440,sign*.35),(600,0),(880,sign*.55),(1080,0),(1260,sign*.75),(1420,0),(1600,sign*.35),(1680,0)]:
@@ -215,7 +228,7 @@ def build_pip(mats):
             key(leg, frame, rotation=(angle,0,0))
     for frame, angle in [(1,0),(200,.22),(440,-.18),(720,.24),(980,-.18),(1240,.36),(1480,-.12),(1680,.20)]:
         key(tail, frame, rotation=(angle*.4,0,angle))
-    for obj in [root, body, head, tail] + arms + legs:
+    for obj in [root, body, head, tail] + arms + legs + [eye[0] for eye in eyes_to_blink]:
         set_smooth_keys(obj)
     return root
 
@@ -447,7 +460,8 @@ def build_scene():
         (1390, (0,-33,14.0), (0,1.5,6.5)),
         # Return to a face-readable Pip hero shot for the closing question.
         (1391, (-3.6,-18,4.4), (-3.6,-5.7,2.4)),
-        (1680, (-3.6,-18,4.4), (-3.6,-5.7,2.4)),
+        # Ease into a three-quarter finale so the backpack and tail edge read too.
+        (1680, (-7.0,-17.0,4.4), (-3.6,-5.7,2.4)),
     ]
     for frame, loc, target in shots:
         cam.location = loc
