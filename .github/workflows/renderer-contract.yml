@@ -1,9 +1,6 @@
 name: Blender renderer contract checks
 
 on:
-  push:
-    branches:
-      - feat/free-blender-pipeline
   pull_request:
     branches:
       - preview/pip-studio-static
@@ -12,6 +9,10 @@ on:
       - "colab/**"
       - "tests/**"
       - ".github/workflows/renderer-contract.yml"
+
+concurrency:
+  group: blender-renderer-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -57,12 +58,19 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-      - name: Download official Blender 4.5.17
+      - name: Cache official Blender 4.5.17 archive
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/blender-4.5.17-linux-x64.tar.xz
+          key: blender-4.5.17-linux-x64
+      - name: Download official Blender 4.5.17 when cache is empty
         run: |
-          curl -fL --retry 3 --retry-delay 2 \
-            https://download.blender.org/release/Blender4.5/blender-4.5.17-linux-x64.tar.xz \
-            -o "$RUNNER_TEMP/blender.tar.xz"
-          tar -xf "$RUNNER_TEMP/blender.tar.xz" -C "$RUNNER_TEMP"
+          if [ ! -s "$RUNNER_TEMP/blender-4.5.17-linux-x64.tar.xz" ]; then
+            curl -fL --connect-timeout 20 --retry 6 --retry-all-errors --retry-delay 4 \
+              https://download.blender.org/release/Blender4.5/blender-4.5.17-linux-x64.tar.xz \
+              -o "$RUNNER_TEMP/blender-4.5.17-linux-x64.tar.xz"
+          fi
+          tar -xf "$RUNNER_TEMP/blender-4.5.17-linux-x64.tar.xz" -C "$RUNNER_TEMP"
       - name: Build scene in explicit CPU test mode
         env:
           BL_TEST_CPU: "1"
