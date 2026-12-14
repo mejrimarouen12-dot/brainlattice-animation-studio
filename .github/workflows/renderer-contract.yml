@@ -78,10 +78,10 @@ jobs:
           BLEND="$RUNNER_TEMP/pip-scene/pip_episode.blend"
           OUT="$RUNNER_TEMP/pip-scene/preview"
           mkdir -p "$OUT"
-          for FRAME in 1 500 900 1200 1600; do
+          for FRAME in 1 45 500 900 1200 1600; do
             "$BLENDER" -b "$BLEND" -o "$OUT/pip_" -f "$FRAME"
           done
-          test "$(find "$OUT" -maxdepth 1 -name 'pip_*.png' | wc -l)" -eq 5
+          test "$(find "$OUT" -maxdepth 1 -name 'pip_*.png' | wc -l)" -eq 6
       - name: Save preview frames for visual review
         uses: actions/upload-artifact@v4
         with:
