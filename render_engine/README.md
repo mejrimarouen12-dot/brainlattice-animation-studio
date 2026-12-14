@@ -7,7 +7,7 @@ This branch adds an independent Blender/Cycles renderer for the first Pip episod
 - Native vertical render: 1080 × 1920, 24 fps, 70 seconds (1,680 frames).
 - Blender 4.5 LTS Cycles with NVIDIA GPU via OptiX/CUDA. There is deliberately no silent CPU fallback.
 - English voice: Edge TTS \`en-US-AvaNeural\`.
-- Timed burned-in English subtitles, procedural ambient bed and eruption rumble. Facial animation is a blink and smile, not phoneme-level lip-sync.
+- Timed burned-in English subtitles, procedural ambient bed and eruption rumble. Facial animation includes synchronized blinks and stylized opening/closing mouth beats during narration; it is not phoneme-level lip-sync.
 - MP4: H.264 video + AAC audio, validated using \`ffprobe\` before the notebook reports \`PRODUCTION_COMPLETE\`.
 
 ## Run in a free Colab session
