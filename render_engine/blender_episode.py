@@ -496,8 +496,8 @@ def build_scene():
         # Eruption wide shots retain Pip as a visible foreground guide, not a tiny corner prop.
         (911, (-6.0,-24.0,11.5), (-1.5,-0.5,5.7)),
         (1120, (-6.0,-24.0,11.5), (-1.5,-0.5,5.7)),
-        (1121, (-6.5,-25.0,12.0), (-1.5,0.5,5.9)),
-        (1390, (-6.5,-25.0,12.0), (-1.5,0.5,5.9)),
+        (1121, (-6.5,-25.0,12.0), (-1.5,0.5,5.2)),
+        (1390, (-6.5,-25.0,12.0), (-1.5,0.5,5.2)),
         # Return to a face-readable Pip hero shot for the closing question.
         (1391, (-3.6,-18,4.4), (-3.6,-5.7,2.4)),
         # Ease into a three-quarter finale so the backpack and tail edge read too.
