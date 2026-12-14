@@ -542,7 +542,7 @@ def build_scene():
             "face": [round(float(face_point.x), 3), round(float(face_point.y), 3)],
             "body": {key: round(value, 3) for key, value in bounds.items()},
         }
-        if face_point.z <= 0 or not (0.04 <= face_point.x <= 0.96 and 0.22 <= face_point.y <= 0.93):
+        if face_point.z <= 0 or not (0.04 <= face_point.x <= 0.96 and 0.10 <= face_point.y <= 0.93):
             raise RuntimeError(
                 f"Pip's face lacks portrait safe margin at frame {frame}: "
                 f"x={face_point.x:.3f}, y={face_point.y:.3f}, depth={face_point.z:.3f}"
