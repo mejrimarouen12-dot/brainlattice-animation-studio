@@ -1,9 +1,9 @@
 name: Blender renderer contract checks
 
 on:
-  pull_request:
+  push:
     branches:
-      - preview/pip-studio-static
+      - feat/free-blender-pipeline
     paths:
       - "render_engine/**"
       - "colab/**"
@@ -11,7 +11,7 @@ on:
       - ".github/workflows/renderer-contract.yml"
 
 concurrency:
-  group: blender-renderer-${{ github.event.pull_request.number || github.ref }}
+  group: blender-renderer-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
