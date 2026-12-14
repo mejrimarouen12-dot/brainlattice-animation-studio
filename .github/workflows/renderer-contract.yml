@@ -42,6 +42,12 @@ jobs:
           assert "nvidia-smi" in source
           assert "Seven-frame GPU/scene test passed" in source
           assert "files.download" in source
+          assert "--prepare-audio" in code
+          code_cells = ["".join(cell.get("source", [])) for cell in notebook["cells"] if cell.get("cell_type") == "code"]
+          audio_index = next(i for i, cell in enumerate(code_cells) if "--prepare-audio" in cell)
+          scene_index = next(i for i, cell in enumerate(code_cells) if "Build Pip's Blender scene" in cell)
+          assert audio_index < scene_index, "Narration timing must exist before Blender builds Pip's mouth animation"
+          assert "caption_timing.json" in code
           assert "AGNES_API_KEY" not in code
           assert "higgsfield" not in code.lower()
           assert "runway" not in code.lower()
@@ -84,6 +90,10 @@ jobs:
           BL_WIDTH: "540"
           BL_HEIGHT: "960"
         run: |
+          mkdir -p "$RUNNER_TEMP/pip-scene"
+          cat > "$RUNNER_TEMP/pip-scene/caption_timing.json" <<'JSON'
+          [{"start":0.1,"end":3.2,"text":"CI scene smoke test"}]
+          JSON
           "$RUNNER_TEMP/blender-4.5.17-linux-x64/blender" -b --python render_engine/blender_episode.py
           test -s "$RUNNER_TEMP/pip-scene/pip_episode.blend"
       - name: Render seven low-resolution story frames
