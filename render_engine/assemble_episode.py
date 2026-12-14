@@ -26,18 +26,6 @@ NARRATION = (
     "nearby communities prepare. Slowly, the lava cools and turns into solid rock. But here is the big question: "
     "why do some volcanoes explode, while others let lava flow gently? Pip has found the next mystery."
 )
-CAPTIONS = [
-    (0.0, 6.0, "Pip thought the mountain was asleep."),
-    (6.0, 14.0, "Earth's heat can melt solid rock."),
-    (14.0, 21.0, "Melted rock is called MAGMA."),
-    (21.0, 28.0, "Magma collects in an underground chamber."),
-    (28.0, 35.0, "Dissolved gases form expanding bubbles."),
-    (35.0, 42.0, "Pressure pushes magma through cracks."),
-    (42.0, 49.0, "At the surface, magma becomes LAVA."),
-    (49.0, 57.0, "Ash and hot gases can erupt too."),
-    (57.0, 64.0, "Lava cools and becomes solid rock."),
-    (64.0, 70.0, "Why do some volcanoes explode?"),
-]
 
 
 def run(cmd: list[str]) -> subprocess.CompletedProcess:
