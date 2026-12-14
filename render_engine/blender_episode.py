@@ -148,6 +148,12 @@ def build_pip(mats):
     sphere("Pip | fox head", (0, 0, 0), (0.79, 0.62, 0.68), orange, head)
     sphere("Pip | muzzle", (0, -0.57, -0.20), (0.40, 0.24, 0.28), cream, head)
     sphere("Pip | nose", (0, -0.80, -0.12), (0.11, 0.075, 0.085), black, head)
+    smile = curve_object(
+        "Pip | clear friendly smile",
+        [(-.20,-.755,-.29),(-.12,-.805,-.37),(0,-.825,-.40),(.12,-.805,-.37),(.20,-.755,-.29)],
+        .028, dark
+    )
+    smile.parent = head
     for side in (-1, 1):
         ear = cone("Pip | pointed ear", (side*.48, .0, .62), .28, .035, .78, orange, 40)
         ear.parent = head
@@ -295,13 +301,13 @@ def build_scene():
     curve_object("Lava stream | east ridge", [(0,2.0,11.3),(.9,1.5,9.3),(1.6,.9,7.1),(2.6,-.2,4.4),(3.5,-1.6,.06)], .22, mats["lava"])
     curve_object("Lava stream | west ridge", [(-.8,2.1,11.3),(-1.8,1.2,9.4),(-2.4,.2,7.1),(-3.6,-.9,4.3),(-4.0,-2.1,.06)], .17, mats["lava2"])
 
-    sphere("Cutaway | obsidian chamber shell", (0,-2.15,3.05), (2.15,.42,1.52), mats["rock2"])
-    sphere("Cutaway | molten magma chamber", (0,-2.62,3.05), (1.63,.23,1.08), mats["lava"])
-    sphere("Cutaway | glowing magma core", (0,-2.83,3.05), (1.02,.12,.56), mats["lava2"])
-    curve_object("Underground conduit | glowing path", [(0,-2.5,3.8),(.1,-2.7,5.4),(-.2,-2.6,7.4),(.1,-2.35,9.2),(0,-1.8,11.15)], .25, mats["lava"])
+    sphere("Cutaway | obsidian chamber shell", (0,-6.15,3.05), (2.15,.42,1.52), mats["rock2"])
+    sphere("Cutaway | molten magma chamber", (0,-6.62,3.05), (1.63,.23,1.08), mats["lava"])
+    sphere("Cutaway | glowing magma core", (0,-6.83,3.05), (1.02,.12,.56), mats["lava2"])
+    curve_object("Underground conduit | glowing path", [(0,-6.5,3.8),(.1,-6.7,5.4),(-.2,-6.6,7.4),(.1,-6.35,9.2),(0,-5.8,11.15)], .25, mats["lava"])
     for i in range(9):
         x = -1.7 + i*.42
-        rock = sphere("Layered basalt strata", (x,-2.35,1.05+(i%3)*.12), (.25,.22,.16), mats["rock"], segments=20, rings=12)
+        rock = sphere("Layered basalt strata", (x,-6.35,1.05+(i%3)*.12), (.25,.22,.16), mats["rock"], segments=20, rings=12)
         rock.rotation_euler[1] = (i%4)*.12
 
     for i in range(22):
@@ -318,7 +324,7 @@ def build_scene():
     for i in range(8):
         x = -1.0 + (i%4)*.65
         z = 2.6 + (i//4)*.62
-        b = sphere("Gas bubble | expanding", (x,-2.98,z), (.15,.11,.16), mats["lava2"], segments=24, rings=16)
+        b = sphere("Gas bubble | expanding", (x,-6.98,z), (.15,.11,.16), mats["lava2"], segments=24, rings=16)
         key(b, 600+i*3, scale=(.10,.08,.12))
         key(b, 720+i*3, scale=(.23,.16,.26))
         key(b, 900+i*3, scale=(.42,.24,.45))
@@ -395,23 +401,29 @@ def build_scene():
     cam = bpy.data.objects.new("Pip cinematic vertical camera", cam_data)
     bpy.context.collection.objects.link(cam)
     scene.camera = cam
-    cam.data.lens = 44
+    cam.data.lens = 38
     cam.data.sensor_fit = "VERTICAL"
     shots = [
-        (1, (10,-28,13), (-.4,-.5,5.4)),
-        (190, (8,-23,11), (-.5,-1.0,5.0)),
-        (191, (7,-24,7.2), (0,-1.9,3.7)),
-        (430, (6,-22,6.7), (0,-2.4,3.8)),
-        (431, (4,-19,5.5), (0,-2.5,3.3)),
-        (670, (4,-18,5.0), (0,-2.6,3.2)),
-        (671, (8,-24,10), (0,1.4,7.5)),
-        (910, (7,-22,9.3), (0,1.2,7.8)),
-        (911, (12,-30,13), (0,1.5,7.0)),
-        (1120, (12,-31,13), (0,1.5,7.5)),
-        (1121, (15,-34,15), (0,2.0,7.6)),
-        (1390, (16,-37,16), (0,2.0,8.0)),
-        (1391, (9,-28,12), (-1.0,-2.8,5.2)),
-        (1680, (8,-25,11), (-1.0,-2.6,5.2)),
+        # Establishing composition: Pip foreground, volcano background.
+        (1, (-3,-22,5.8), (-2,0,5.2)),
+        (190, (-3,-22,5.8), (-2,0,5.2)),
+        # Reveal the front-facing cutaway instead of aiming through the mountain.
+        (191, (3,-22,6.8), (0,-6.2,3.4)),
+        (430, (2,-17,5.5), (0,-6.5,3.2)),
+        # Tight detail on the chamber and rising magma conduit.
+        (431, (0,-13,5.0), (0,-6.4,3.0)),
+        (670, (0,-12,5.4), (0,-6.5,4.4)),
+        # Follow the conduit up to the crater.
+        (671, (4,-22,9.0), (0,0,8.0)),
+        (910, (0,-17,11.0), (0,2.0,8.0)),
+        # Eruption wide shot with room for the ash plume.
+        (911, (0,-30,13.0), (0,1.0,9.0)),
+        (1120, (0,-30,13.0), (0,1.0,9.0)),
+        (1121, (0,-33,14.0), (0,1.5,10.0)),
+        (1390, (0,-33,14.0), (0,1.5,10.0)),
+        # Return to a face-readable Pip hero shot for the closing question.
+        (1391, (-3.6,-18,4.4), (-3.6,-5.7,2.4)),
+        (1680, (-3.6,-18,4.4), (-3.6,-5.7,2.4)),
     ]
     for frame, loc, target in shots:
         cam.location = loc
