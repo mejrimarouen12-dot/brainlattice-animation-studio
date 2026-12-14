@@ -72,7 +72,7 @@ jobs:
         run: |
           "$RUNNER_TEMP/blender-4.5.17-linux-x64/blender" -b --python render_engine/blender_episode.py
           test -s "$RUNNER_TEMP/pip-scene/pip_episode.blend"
-      - name: Render five low-resolution story frames
+      - name: Render six low-resolution story frames
         run: |
           BLENDER="$RUNNER_TEMP/blender-4.5.17-linux-x64/blender"
           BLEND="$RUNNER_TEMP/pip-scene/pip_episode.blend"
