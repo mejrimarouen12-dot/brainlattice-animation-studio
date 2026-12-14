@@ -47,7 +47,13 @@ jobs:
           assert "runway" not in code.lower()
           print("Notebook contract OK")
           PY
-      - name: Run contract tests
+      - name: Ensure FFmpeg for MP4 assembly test
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg fonts-dejavu-core
+          fi
+      - name: Run contract and MP4 assembly tests
         run: |
           python -m pip install --quiet pytest
           python -m pytest -q
