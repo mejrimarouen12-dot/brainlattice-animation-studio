@@ -45,6 +45,22 @@ def test_captions_are_derived_from_speech_timing_and_grouped_readably(tmp_path):
     assert captions[0] == (0.0, 2.5, "Pip thought the mountain was asleep.")
 
 
+def test_speech_cue_grouping_preserves_timeline_order_and_bounds(tmp_path):
+    vtt = tmp_path / "timed.vtt"
+    vtt.write_text(
+        "WEBVTT\\n\\n"
+        "00:00:00.000 --> 00:00:00.250\\n<v Speaker>One</v>\\n\\n"
+        "00:00:00.250 --> 00:00:00.500\\n<v Speaker>two</v>\\n\\n"
+        "00:00:01.500 --> 00:00:01.800\\n<v Speaker>three</v>\\n",
+        encoding="utf-8",
+    )
+    captions = assembler.captions_from_vtt(vtt)
+    assert captions[0][0] == 0.0
+    assert captions[-1][1] <= assembler.DURATION
+    assert all(end > start for start, end, _ in captions)
+    assert all(left[1] <= right[1] for left, right in zip(captions, captions[1:]))
+
+
 def test_caption_parser_rejects_empty_or_invalid_subtitle_files(tmp_path):
     vtt = tmp_path / "empty.vtt"
     vtt.write_text("WEBVTT\n\n", encoding="utf-8")
