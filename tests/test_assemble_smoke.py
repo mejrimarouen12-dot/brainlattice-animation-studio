@@ -61,7 +61,7 @@ def test_ffmpeg_assembles_a_valid_70_second_vertical_mp4(tmp_path: Path, monkeyp
     def fake_make_audio(destination: Path):
         voice = destination / "test_narration.mp3"
         bed = destination / "test_ambient.wav"
-        rumble = destination / "test_rumble.wav"
+        rumble = destination / "eruption_rumble.wav"
         subtitles = destination / "captions.srt"
 
         _run([
