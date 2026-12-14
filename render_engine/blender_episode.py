@@ -272,8 +272,8 @@ def build_scene():
         "inner": material("Pip | ear russet", (.34,.075,.045), .75),
         "rock": material("Basalt | charcoal stone", (.052,.071,.095), .93),
         "rock2": material("Basalt | cool slate", (.12,.17,.21), .87),
-        "lava": material("Magma | molten orange", (.95,.10,.008), .25, 0, (1,.045,.003), 5.5),
-        "lava2": material("Magma | hot gold core", (1,.45,.015), .24, 0, (1,.18,.008), 7),
+        "lava": material("Magma | molten orange", (.95,.10,.008), .25, 0, (.9,.035,.002), 2.2),
+        "lava2": material("Magma | hot gold core", (1,.45,.015), .24, 0, (1,.12,.004), 3.2),
         "smoke": material("Ash cloud", (.20,.24,.29), .98),
         "crystal": material("Obsidian crystal", (.035,.10,.16), .22, .45),
     }
@@ -409,18 +409,18 @@ def build_scene():
         (190, (-3,-22,5.8), (-2,0,5.2)),
         # Reveal the front-facing cutaway instead of aiming through the mountain.
         (191, (3,-22,6.8), (0,-6.2,3.4)),
-        (430, (2,-17,5.5), (0,-6.5,3.2)),
+        (430, (2,-18,6.0), (0,-6.5,3.2)),
         # Tight detail on the chamber and rising magma conduit.
-        (431, (0,-13,5.0), (0,-6.4,3.0)),
-        (670, (0,-12,5.4), (0,-6.5,4.4)),
+        (431, (0,-18,6.0), (0,-6.4,3.0)),
+        (670, (0,-17,6.0), (0,-6.5,4.4)),
         # Follow the conduit up to the crater.
         (671, (4,-22,9.0), (0,0,8.0)),
         (910, (0,-17,11.0), (0,2.0,8.0)),
         # Eruption wide shot with room for the ash plume.
-        (911, (0,-30,13.0), (0,1.0,9.0)),
-        (1120, (0,-30,13.0), (0,1.0,9.0)),
-        (1121, (0,-33,14.0), (0,1.5,10.0)),
-        (1390, (0,-33,14.0), (0,1.5,10.0)),
+        (911, (0,-30,13.0), (0,1.0,7.0)),
+        (1120, (0,-30,13.0), (0,1.0,7.0)),
+        (1121, (0,-33,14.0), (0,1.5,6.5)),
+        (1390, (0,-33,14.0), (0,1.5,6.5)),
         # Return to a face-readable Pip hero shot for the closing question.
         (1391, (-3.6,-18,4.4), (-3.6,-5.7,2.4)),
         (1680, (-3.6,-18,4.4), (-3.6,-5.7,2.4)),
