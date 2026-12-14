@@ -48,10 +48,10 @@ def test_captions_are_derived_from_speech_timing_and_grouped_readably(tmp_path):
 def test_speech_cue_grouping_preserves_timeline_order_and_bounds(tmp_path):
     vtt = tmp_path / "timed.vtt"
     vtt.write_text(
-        "WEBVTT\\n\\n"
-        "00:00:00.000 --> 00:00:00.250\\n<v Speaker>One</v>\\n\\n"
-        "00:00:00.250 --> 00:00:00.500\\n<v Speaker>two</v>\\n\\n"
-        "00:00:01.500 --> 00:00:01.800\\n<v Speaker>three</v>\\n",
+        "WEBVTT\n\n"
+        "00:00:00.000 --> 00:00:00.250\n<v Speaker>One</v>\n\n"
+        "00:00:00.250 --> 00:00:00.500\n<v Speaker>two</v>\n\n"
+        "00:00:01.500 --> 00:00:01.800\n<v Speaker>three</v>\n",
         encoding="utf-8",
     )
     captions = assembler.captions_from_vtt(vtt)
