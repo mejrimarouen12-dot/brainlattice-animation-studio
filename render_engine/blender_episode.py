@@ -219,8 +219,9 @@ def build_scene():
     bpy.ops.object.delete(use_global=False)
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
-    scene.cycles.device = "GPU"
-    scene.cycles.samples = 24
+    test_cpu = os.environ.get("BL_TEST_CPU", "0") == "1"
+    scene.cycles.device = "CPU" if test_cpu else "GPU"
+    scene.cycles.samples = 4 if test_cpu else 24
     scene.cycles.use_adaptive_sampling = True
     scene.cycles.adaptive_threshold = 0.045
     scene.cycles.use_denoising = True
@@ -423,29 +424,38 @@ def build_scene():
     scene["brainlattice_character"] = "Pip orange fox / copper aviator goggles / teal backpack"
     scene["brainlattice_duration_seconds"] = DURATION
 
-    cycles_prefs = bpy.context.preferences.addons["cycles"].preferences
-    selected_backend = None
-    for backend in ("OPTIX", "CUDA"):
-        try:
-            cycles_prefs.compute_device_type = backend
-            cycles_prefs.get_devices()
-            usable = [device for device in cycles_prefs.devices if device.type == backend]
-            if usable:
-                for device in cycles_prefs.devices:
-                    device.use = (device.type == backend)
-                selected_backend = backend
-                break
-        except Exception:
-            continue
-    if not selected_backend:
-        raise RuntimeError("No supported NVIDIA OptiX/CUDA device found. Enable a free Colab GPU runtime; CPU fallback is intentionally disabled.")
-    scene.cycles.device = "GPU"
-    if selected_backend != "OPTIX":
+    if test_cpu:
+        # Explicit CI-only scene validation. Production never enters this path.
+        selected_backend = "CPU_TEST"
+        scene.cycles.device = "CPU"
         scene.cycles.denoiser = "OPENIMAGEDENOISE"
+        scene.cycles.samples = 4
+        scene.render.resolution_percentage = 50
+    else:
+        cycles_prefs = bpy.context.preferences.addons["cycles"].preferences
+        selected_backend = None
+        for backend in ("OPTIX", "CUDA"):
+            try:
+                cycles_prefs.compute_device_type = backend
+                cycles_prefs.get_devices()
+                usable = [device for device in cycles_prefs.devices if device.type == backend]
+                if usable:
+                    for device in cycles_prefs.devices:
+                        device.use = (device.type == backend)
+                    selected_backend = backend
+                    break
+            except Exception:
+                continue
+        if not selected_backend:
+            raise RuntimeError("No supported NVIDIA OptiX/CUDA device found. Enable a free Colab GPU runtime; CPU fallback is intentionally disabled.")
+        scene.cycles.device = "GPU"
+        if selected_backend != "OPTIX":
+            scene.cycles.denoiser = "OPENIMAGEDENOISE"
     bpy.ops.wm.save_userpref()
     scene.frame_set(1)
     bpy.ops.wm.save_as_mainfile(filepath=BLEND_PATH)
-    print("BLENDER_GPU_BACKEND", selected_backend)
+    print("BLENDER_RENDER_BACKEND", selected_backend)
+    print("BLENDER_TEST_CPU", test_cpu)
     print("BLENDER_SCENE_READY", BLEND_PATH)
     return scene
 
