@@ -8,17 +8,52 @@ assert spec and spec.loader
 spec.loader.exec_module(assembler)
 
 
-def test_caption_timeline_covers_full_episode_without_gaps():
-    assert assembler.CAPTIONS[0][0] == 0
-    assert assembler.CAPTIONS[-1][1] == assembler.DURATION
-    for current, following in zip(assembler.CAPTIONS, assembler.CAPTIONS[1:]):
-        assert current[1] == following[0]
-        assert current[1] > current[0]
-
-
 def test_srt_time_format_is_valid_at_episode_boundary():
     assert assembler.srt_time(0) == "00:00:00,000"
     assert assembler.srt_time(70) == "00:01:10,000"
+
+
+def test_webvtt_sentence_cues_are_parsed_with_real_timestamps(tmp_path):
+    vtt = tmp_path / "narration.vtt"
+    vtt.write_text(
+        "WEBVTT\n\n"
+        "00:00:00.120 --> 00:00:02.400\n"
+        "<v Speaker>Pip thought the mountain was asleep.</v>\n\n"
+        "00:00:02.600 --> 00:00:05.900\n"
+        "<v Speaker>Earth's heat can melt solid rock.</v>\n",
+        encoding="utf-8",
+    )
+    cues = assembler.parse_vtt_captions(vtt)
+    assert cues[0] == (0.12, 2.4, "Pip thought the mountain was asleep.")
+    assert cues[1] == (2.6, 5.9, "Earth's heat can melt solid rock.")
+
+
+def test_captions_are_derived_from_speech_timing_and_grouped_readably(tmp_path):
+    vtt = tmp_path / "narration.vtt"
+    vtt.write_text(
+        "WEBVTT\n\n"
+        "00:00:00.000 --> 00:00:00.400\n<v Speaker>Pip</v>\n\n"
+        "00:00:00.400 --> 00:00:00.700\n<v Speaker>thought</v>\n\n"
+        "00:00:00.700 --> 00:00:01.000\n<v Speaker>the</v>\n\n"
+        "00:00:01.000 --> 00:00:01.500\n<v Speaker>mountain</v>\n\n"
+        "00:00:01.500 --> 00:00:02.000\n<v Speaker>was</v>\n\n"
+        "00:00:02.000 --> 00:00:02.500\n<v Speaker>asleep.</v>\n",
+        encoding="utf-8",
+    )
+    captions = assembler.captions_from_vtt(vtt)
+    assert len(captions) == 1
+    assert captions[0] == (0.0, 2.5, "Pip thought the mountain was asleep.")
+
+
+def test_caption_parser_rejects_empty_or_invalid_subtitle_files(tmp_path):
+    vtt = tmp_path / "empty.vtt"
+    vtt.write_text("WEBVTT\n\n", encoding="utf-8")
+    try:
+        assembler.parse_vtt_captions(vtt)
+    except RuntimeError as exc:
+        assert "usable" in str(exc)
+    else:
+        raise AssertionError("Empty WebVTT must fail closed")
 
 
 def test_narration_has_suitable_minimum_story_length():
