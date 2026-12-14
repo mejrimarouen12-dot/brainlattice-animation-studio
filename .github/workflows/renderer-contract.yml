@@ -40,7 +40,7 @@ jobs:
           source = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"])
           code = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"] if cell.get("cell_type") == "code")
           assert "nvidia-smi" in source
-          assert "Six-frame GPU/scene test passed" in source
+          assert "Seven-frame GPU/scene test passed" in source
           assert "files.download" in source
           assert "AGNES_API_KEY" not in code
           assert "higgsfield" not in code.lower()
@@ -80,7 +80,7 @@ jobs:
         run: |
           "$RUNNER_TEMP/blender-4.5.17-linux-x64/blender" -b --python render_engine/blender_episode.py
           test -s "$RUNNER_TEMP/pip-scene/pip_episode.blend"
-      - name: Render six low-resolution story frames
+      - name: Render seven low-resolution story frames
         run: |
           BLENDER="$RUNNER_TEMP/blender-4.5.17-linux-x64/blender"
           BLEND="$RUNNER_TEMP/pip-scene/pip_episode.blend"
