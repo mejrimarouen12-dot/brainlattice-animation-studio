@@ -7,6 +7,7 @@ import json
 import math
 import os
 from mathutils import Vector
+from bpy_extras.object_utils import world_to_camera_view
 
 FPS = 24
 DURATION = 70
@@ -489,14 +490,14 @@ def build_scene():
         # Tight detail on the chamber and rising magma conduit.
         (431, (-4,-20,7.0), (-1.5,-6.0,3.2)),
         (670, (-4,-20,7.0), (-1.5,-6.0,4.2)),
-        # Follow the conduit up to the crater.
-        (671, (-4,-23,10.0), (-1.5,0.0,7.5)),
-        (910, (-4,-23,11.0), (-1.5,2.0,7.5)),
-        # Eruption wide shot with room for the ash plume.
-        (911, (-5,-27,12.0), (-1.5,1.0,6.5)),
-        (1120, (-5,-27,12.0), (-1.5,1.0,6.5)),
-        (1121, (-5,-29,13.0), (-1.5,1.5,6.2)),
-        (1390, (-5,-29,13.0), (-1.5,1.5,6.2)),
+        # Follow the conduit upward while keeping Pip's face in the lower safe area.
+        (671, (-6.0,-21.0,8.5), (-1.5,-2.0,4.9)),
+        (910, (-6.0,-21.0,8.5), (-1.5,-2.0,4.9)),
+        # Eruption wide shots retain Pip as a visible foreground guide, not a tiny corner prop.
+        (911, (-6.0,-24.0,11.5), (-1.5,-0.5,5.7)),
+        (1120, (-6.0,-24.0,11.5), (-1.5,-0.5,5.7)),
+        (1121, (-6.5,-25.0,12.0), (-1.5,0.5,5.9)),
+        (1390, (-6.5,-25.0,12.0), (-1.5,0.5,5.9)),
         # Return to a face-readable Pip hero shot for the closing question.
         (1391, (-3.6,-18,4.4), (-3.6,-5.7,2.4)),
         # Ease into a three-quarter finale so the backpack and tail edge read too.
@@ -508,6 +509,24 @@ def build_scene():
         cam.keyframe_insert(data_path="location", frame=frame)
         cam.keyframe_insert(data_path="rotation_euler", frame=frame)
     set_smooth_keys(cam)
+
+    # Fail the build if Pip's face is outside the portrait frame in any key story beat.
+    pip_face = bpy.data.objects.get("Pip | fox head")
+    if pip_face is None:
+        raise RuntimeError("Pip face mesh is missing; framing validation cannot run.")
+    framing = {}
+    for frame in (1, 45, 500, 900, 1200, 1680):
+        scene.frame_set(frame)
+        bpy.context.view_layer.update()
+        point = world_to_camera_view(scene, cam, pip_face.matrix_world.translation)
+        framing[str(frame)] = [round(float(point.x), 3), round(float(point.y), 3), round(float(point.z), 3)]
+        if point.z <= 0 or not (0.03 <= point.x <= 0.97 and 0.10 <= point.y <= 0.97):
+            raise RuntimeError(
+                f"Pip's face is outside the portrait safe frame at frame {frame}: "
+                f"x={point.x:.3f}, y={point.y:.3f}, depth={point.z:.3f}"
+            )
+    print("PIP_FACE_FRAMING", json.dumps(framing))
+    scene.frame_set(1)
 
     scene["brainlattice_topic"] = TOPIC
     scene["brainlattice_character"] = "Pip orange fox / copper aviator goggles / teal backpack"
