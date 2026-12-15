@@ -1,180 +1,120 @@
-"""Private, durable episode storage backed by Supabase Storage.
+"""Private, durable episode storage through a locked Supabase Edge Function.
 
-The service-role key is read only on the server. Video objects live in a
-private bucket and are served through short-lived signed URLs.
+No Supabase service-role key is sent to Render or the browser. The Edge
+Function owns the admin key, creates private signed URLs, and validates
+uploaded episode manifests.
 """
 from __future__ import annotations
 
 import json
 import os
-from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote
+from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
 
 class StorageError(RuntimeError):
-    def __init__(self, message: str, status: int | None = None):
-        super().__init__(message)
-        self.status = status
+    pass
 
 
-def _config() -> tuple[str, str, str]:
+def _config() -> tuple[str, str, str, str, str]:
     base_url = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
-    service_key = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+    anon_key = os.getenv("SUPABASE_ANON_KEY", "").strip()
+    internal_token = os.getenv("BRAINLATTICE_STORAGE_TOKEN", "").strip()
     bucket = os.getenv("SUPABASE_VIDEO_BUCKET", "brainlattice-episodes").strip()
-    if not base_url or not service_key:
+    function_url = os.getenv(
+        "SUPABASE_STORAGE_FUNCTION_URL",
+        f"{base_url}/functions/v1/brainlattice-video-storage" if base_url else "",
+    ).strip()
+    if not base_url or not anon_key or not internal_token or not function_url:
         raise StorageError(
-            "Private episode storage is not configured. Set SUPABASE_URL and "
-            "SUPABASE_SERVICE_ROLE_KEY on the BrainLattice service."
+            "Private episode storage is not configured. Set SUPABASE_URL, "
+            "SUPABASE_ANON_KEY and BRAINLATTICE_STORAGE_TOKEN on the BrainLattice service."
         )
-    if not base_url.startswith("https://"):
-        raise StorageError("SUPABASE_URL must use HTTPS.")
+    if not base_url.startswith("https://") or not function_url.startswith("https://"):
+        raise StorageError("Supabase URLs must use HTTPS.")
     if not bucket or "/" in bucket:
         raise StorageError("SUPABASE_VIDEO_BUCKET must be a non-empty bucket name.")
-    return base_url, service_key, bucket
+    return base_url, anon_key, internal_token, bucket, function_url
 
 
 def is_configured() -> bool:
-    return bool(
-        os.getenv("SUPABASE_URL", "").strip()
-        and os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+    return all(
+        os.getenv(key, "").strip()
+        for key in ("SUPABASE_URL", "SUPABASE_ANON_KEY", "BRAINLATTICE_STORAGE_TOKEN")
     )
 
 
 def status() -> dict:
     return {
-        "provider": "supabase_storage",
+        "provider": "supabase_private_storage",
         "configured": is_configured(),
         "bucket": os.getenv("SUPABASE_VIDEO_BUCKET", "brainlattice-episodes").strip(),
         "private_bucket_required": True,
+        "service_role_key_on_render": False,
     }
 
 
-def _encoded_path(path: str) -> str:
-    return "/".join(quote(part, safe="") for part in path.strip("/").split("/"))
-
-
-def _request(
-    route: str,
-    method: str = "GET",
-    *,
-    payload: dict | list | None = None,
-    raw_body: bytes | None = None,
-    content_type: str = "application/json",
-    timeout: int = 120,
-):
-    base_url, service_key, _ = _config()
-    data = raw_body
-    headers = {
-        "Authorization": f"Bearer {service_key}",
-        "apikey": service_key,
-        "Content-Type": content_type,
-    }
-    if payload is not None:
-        data = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+def _call(action: str, **values):
+    _, anon_key, internal_token, _, function_url = _config()
+    payload = json.dumps({"action": action, **values}, separators=(",", ":")).encode("utf-8")
     request = Request(
-        f"{base_url}/storage/v1/{route.lstrip('/')}",
-        data=data,
-        headers=headers,
-        method=method,
+        function_url,
+        data=payload,
+        headers={
+            "Authorization": f"Bearer {anon_key}",
+            "apikey": anon_key,
+            "x-bl-internal-token": internal_token,
+            "Content-Type": "application/json",
+        },
+        method="POST",
     )
     try:
-        with urlopen(request, timeout=timeout) as response:
-            body = response.read()
-            if not body:
-                return {}
-            response_type = response.headers.get("Content-Type", "")
-            if "application/json" in response_type:
-                return json.loads(body.decode("utf-8"))
-            return body
+        with urlopen(request, timeout=90) as response:
+            raw = response.read()
+            result = json.loads(raw.decode("utf-8")) if raw else {}
     except HTTPError as exc:
         detail = exc.read(1200).decode("utf-8", "replace")
-        raise StorageError(
-            f"Supabase Storage returned HTTP {exc.code}: {detail[:700]}",
-            status=exc.code,
-        ) from exc
-    except URLError as exc:
-        raise StorageError(f"Supabase Storage connection failed: {exc.reason}") from exc
-    except TimeoutError as exc:
-        raise StorageError("Supabase Storage request timed out.") from exc
+        raise StorageError(f"Private storage function returned HTTP {exc.code}: {detail[:700]}") from exc
+    except (URLError, TimeoutError) as exc:
+        raise StorageError(f"Private storage connection failed: {exc}") from exc
+    if not isinstance(result, dict) or result.get("error"):
+        message = result.get("error", "Invalid response from private storage function.") if isinstance(result, dict) else "Invalid storage response."
+        raise StorageError(str(message)[:700])
+    return result
 
 
-def _bucket_path() -> str:
-    _, _, bucket = _config()
-    return quote(bucket, safe="")
-
-
-def ensure_private_bucket() -> None:
-    base_url, _, bucket = _config()
-    encoded_bucket = quote(bucket, safe="")
-    try:
-        current = _request(f"bucket/{encoded_bucket}")
-    except StorageError as exc:
-        if exc.status != 404:
-            raise
-        max_bytes = int(os.getenv("SUPABASE_VIDEO_MAX_BYTES", str(50 * 1024 * 1024)))
-        try:
-            _request(
-                "bucket",
-                "POST",
-                payload={
-                    "name": bucket,
-                    "public": False,
-                    "file_size_limit": max_bytes,
-                    "allowed_mime_types": ["video/mp4", "application/json"],
-                },
-            )
-        except StorageError as create_error:
-            if create_error.status not in (400, 409):
-                raise
-            # A concurrent first upload may have created the bucket.
-            current = _request(f"bucket/{encoded_bucket}")
-        else:
-            current = {"public": False}
-    if current.get("public") is True:
-        raise StorageError(
-            f"Bucket '{bucket}' is public. Episode storage must remain private."
-        )
-
-
-def _put_bytes(object_key: str, body: bytes, mime_type: str) -> None:
-    ensure_private_bucket()
-    _request(
-        f"object/{_bucket_path()}/{_encoded_path(object_key)}",
-        "POST",
-        raw_body=body,
-        content_type=mime_type,
-        timeout=600,
+def _upload_signed_file(video_path: Path, signed_url: str) -> None:
+    base_url, _, _, _, _ = _config()
+    signed = urlparse(signed_url)
+    expected = urlparse(base_url)
+    if signed.scheme != "https" or not signed.hostname or signed.hostname != expected.hostname:
+        raise StorageError("Storage returned an unexpected signed upload host.")
+    body = video_path.read_bytes()
+    request = Request(
+        signed_url,
+        data=body,
+        headers={
+            "Content-Type": "video/mp4",
+            "Content-Length": str(len(body)),
+        },
+        method="PUT",
     )
-
-
-def _get_json(object_key: str, default=None):
     try:
-        raw = _request(
-            f"object/authenticated/{_bucket_path()}/{_encoded_path(object_key)}",
-            timeout=60,
-        )
-    except StorageError as exc:
-        if exc.status in (400, 404):
-            return default
-        raise
-    if isinstance(raw, bytes):
-        try:
-            return json.loads(raw.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise StorageError(f"Stored JSON is invalid: {object_key}") from exc
-    return raw
-
-
-def _put_json(object_key: str, value) -> None:
-    body = json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    _put_bytes(object_key, body, "application/json")
+        with urlopen(request, timeout=600) as response:
+            response.read(1000)
+            if response.status not in (200, 201):
+                raise StorageError(f"Signed upload returned HTTP {response.status}.")
+    except HTTPError as exc:
+        detail = exc.read(1000).decode("utf-8", "replace")
+        raise StorageError(f"Signed MP4 upload failed with HTTP {exc.code}: {detail[:500]}") from exc
+    except (URLError, TimeoutError) as exc:
+        raise StorageError(f"Signed MP4 upload connection failed: {exc}") from exc
 
 
 def store_episode(video_path: Path, metadata: dict) -> dict:
-    """Upload a validated MP4 and its manifest before exposing it in the library."""
+    """Upload a validated MP4, then publish its manifest in the private library."""
     video_path = Path(video_path)
     if not video_path.is_file():
         raise StorageError("Validated episode MP4 is missing.")
@@ -183,71 +123,62 @@ def store_episode(video_path: Path, metadata: dict) -> dict:
     if size_bytes < 1_000_000:
         raise StorageError("Episode MP4 is unexpectedly small; refusing to store it.")
     if size_bytes > max_bytes:
-        raise StorageError(
-            f"Episode is {size_bytes} bytes; storage limit is {max_bytes} bytes."
-        )
+        raise StorageError(f"Episode is {size_bytes} bytes; storage limit is {max_bytes} bytes.")
     episode_id = str(metadata.get("id", "")).strip()
-    if not episode_id or any(ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_" for ch in episode_id):
+    if not episode_id or not all(ch.isalnum() or ch in "-_" for ch in episode_id) or len(episode_id) > 80:
         raise StorageError("Invalid episode ID.")
-    object_key = f"episodes/{episode_id}/video.mp4"
-    _put_bytes(object_key, video_path.read_bytes(), "video/mp4")
+
+    prepared = _call("prepare_upload", id=episode_id, size_bytes=size_bytes)
+    signed_url = prepared.get("signed_upload_url")
+    if not isinstance(signed_url, str) or not signed_url:
+        raise StorageError("Private storage did not return a signed upload URL.")
+    _upload_signed_file(video_path, signed_url)
 
     manifest = {
         **metadata,
         "id": episode_id,
-        "video_key": object_key,
-        "size_bytes": size_bytes,
-        "created_at": metadata.get("created_at")
-        or datetime.now(timezone.utc).isoformat(),
-        "storage": "supabase_private",
+        "duration": float(metadata.get("duration", 0)),
+        "width": int(metadata.get("width", 0)),
+        "height": int(metadata.get("height", 0)),
+        "fps": int(metadata.get("fps", 24)),
+        "video_codec": str(metadata.get("video_codec", "h264")),
+        "audio_codec": str(metadata.get("audio_codec", "aac")),
+        "subtitles": metadata.get("subtitles") is True,
+        "validated": metadata.get("validated") is True,
     }
-    manifest_key = f"episodes/{episode_id}/manifest.json"
-    _put_json(manifest_key, manifest)
-
-    # Keep a compact index so the site can rebuild its library after a Render restart.
-    index = _get_json("episodes/index.json", default=[])
-    if not isinstance(index, list):
-        raise StorageError("Episode library index is malformed; refusing to overwrite it.")
-    index = [item for item in index if item.get("id") != episode_id]
-    index.append(manifest)
-    index.sort(key=lambda item: item.get("created_at", ""), reverse=True)
-    _put_json("episodes/index.json", index[:250])
-    return manifest
+    committed = _call("commit", **manifest)
+    stored = committed.get("episode")
+    if not isinstance(stored, dict) or stored.get("id") != episode_id or stored.get("validated") is not True:
+        raise StorageError("Private storage did not confirm the saved episode manifest.")
+    return stored
 
 
 def list_episodes() -> list[dict]:
-    result = _get_json("episodes/index.json", default=[])
-    if not isinstance(result, list):
-        raise StorageError("Episode library index is malformed.")
-    return sorted(
-        [item for item in result if isinstance(item, dict) and item.get("id") and item.get("video_key")],
-        key=lambda item: item.get("created_at", ""),
-        reverse=True,
-    )
+    result = _call("list")
+    episodes = result.get("episodes", [])
+    if not isinstance(episodes, list):
+        raise StorageError("Private episode library returned an invalid list.")
+    return [item for item in episodes if isinstance(item, dict) and item.get("validated") is True]
 
 
 def get_episode(episode_id: str) -> dict | None:
-    return next((item for item in list_episodes() if item.get("id") == episode_id), None)
+    result = _call("get", id=episode_id)
+    if result.get("missing") is True:
+        return None
+    item = result.get("episode")
+    return item if isinstance(item, dict) and item.get("validated") is True else None
 
 
 def signed_url(object_key: str, *, download_name: str | None = None, expires_in: int = 900) -> str:
-    base_url, _, _ = _config()
-    payload = {"expiresIn": max(60, min(int(expires_in), 3600))}
-    if download_name:
-        payload["download"] = download_name
-    result = _request(
-        f"object/sign/{_bucket_path()}/{_encoded_path(object_key)}",
-        "POST",
-        payload=payload,
-        timeout=30,
-    )
-    value = result.get("signedURL") or result.get("signedUrl")
-    if not isinstance(value, str) or not value:
-        raise StorageError("Supabase Storage did not return a signed URL.")
-    if value.startswith("https://"):
-        return value
-    if value.startswith("/storage/v1/"):
-        return base_url + value
-    if value.startswith("/"):
-        return base_url + "/storage/v1" + value
-    return base_url + "/storage/v1/" + value.lstrip("/")
+    parts = object_key.strip("/").split("/")
+    if len(parts) != 3 or parts[0] != "episodes" or parts[2] != "video.mp4":
+        raise StorageError("Invalid private episode object path.")
+    episode_id = parts[1]
+    result = _call("sign", id=episode_id, download=bool(download_name))
+    url = result.get("signed_url")
+    if not isinstance(url, str) or not url:
+        raise StorageError("Private storage did not return a signed download URL.")
+    base_url, _, _, _, _ = _config()
+    if urlparse(url).scheme != "https" or urlparse(url).hostname != urlparse(base_url).hostname:
+        raise StorageError("Storage returned an unexpected signed download host.")
+    return url
