@@ -7,6 +7,8 @@ on:
     paths:
       - "render_engine/**"
       - "colab/**"
+      - "app/**"
+      - "static/**"
       - "tests/**"
       - ".github/workflows/renderer-contract.yml"
 
@@ -30,7 +32,7 @@ jobs:
           python-version: "3.11"
       - name: Compile Python sources
         run: |
-          python -m py_compile render_engine/blender_episode.py render_engine/assemble_episode.py tests/test_renderer_contract.py
+          python -m py_compile app/main.py app/storage.py render_engine/blender_episode.py render_engine/assemble_episode.py tests/test_renderer_contract.py tests/test_storage.py
       - name: Validate notebook JSON and GPU safety gates
         run: |
           python - <<'PY'
