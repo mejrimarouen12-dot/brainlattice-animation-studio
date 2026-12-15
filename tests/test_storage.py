@@ -1,46 +1,66 @@
-import json
 from pathlib import Path
+import json
 
 from app import storage
 
 
-def test_storage_is_unconfigured_without_server_side_secret(monkeypatch):
+def configure(monkeypatch):
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("SUPABASE_ANON_KEY", "public-anon-jwt")
+    monkeypatch.setenv("BRAINLATTICE_STORAGE_TOKEN", "internal-secret-that-never-enters-browser")
+    monkeypatch.setenv("SUPABASE_VIDEO_BUCKET", "brainlattice-episodes")
+
+
+def test_storage_is_unconfigured_without_server_token(monkeypatch):
     monkeypatch.delenv("SUPABASE_URL", raising=False)
-    monkeypatch.delenv("SUPABASE_SERVICE_ROLE_KEY", raising=False)
+    monkeypatch.delenv("SUPABASE_ANON_KEY", raising=False)
+    monkeypatch.delenv("BRAINLATTICE_STORAGE_TOKEN", raising=False)
     assert storage.is_configured() is False
     assert storage.status()["configured"] is False
 
 
-def test_storage_status_never_returns_secret(monkeypatch):
-    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
-    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "do-not-return-this")
+def test_storage_status_never_returns_keys_or_tokens(monkeypatch):
+    configure(monkeypatch)
     status = storage.status()
     assert status["configured"] is True
-    assert "do-not-return-this" not in repr(status)
+    assert status["service_role_key_on_render"] is False
+    assert "public-anon-jwt" not in repr(status)
+    assert "internal-secret" not in repr(status)
 
 
-def test_episode_is_not_published_before_video_and_manifest_upload(monkeypatch, tmp_path):
-    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
-    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "server-only-secret")
-    monkeypatch.setenv("SUPABASE_VIDEO_BUCKET", "brainlattice-episodes")
-    monkeypatch.setattr(storage, "ensure_private_bucket", lambda: None)
-
+def test_episode_upload_is_confirmed_before_returning_complete(monkeypatch, tmp_path):
+    configure(monkeypatch)
     video = tmp_path / "episode.mp4"
     video.write_bytes(b"v" * 1_100_000)
+
+    calls = []
+
+    def fake_call(action, **values):
+        calls.append((action, values))
+        if action == "prepare_upload":
+            return {
+                "ok": True,
+                "key": "episodes/test-episode-001/video.mp4",
+                "signed_upload_url": "https://example.supabase.co/storage/v1/object/upload/sign/...",
+            }
+        if action == "commit":
+            return {
+                "ok": True,
+                "episode": {
+                    **values,
+                    "id": values["id"],
+                    "video_key": "episodes/test-episode-001/video.mp4",
+                    "size_bytes": 1_100_000,
+                    "validated": True,
+                    "storage": "supabase_private",
+                },
+            }
+        raise AssertionError(f"Unexpected action {action}")
+
     uploaded = []
-    current_index = []
+    monkeypatch.setattr(storage, "_call", fake_call)
+    monkeypatch.setattr(storage, "_upload_signed_file", lambda path, url: uploaded.append((path, url)))
 
-    def fake_request(route, method="GET", **kwargs):
-        if route.endswith("/episodes/index.json") and method == "GET":
-            return list(current_index)
-        if method == "POST":
-            uploaded.append((route, kwargs.get("raw_body"), kwargs.get("content_type")))
-            if route.endswith("/episodes/index.json"):
-                current_index[:] = json.loads(kwargs["raw_body"].decode("utf-8"))
-            return {}
-        raise AssertionError(f"Unexpected storage request: {method} {route}")
-
-    monkeypatch.setattr(storage, "_request", fake_request)
     manifest = storage.store_episode(
         video,
         {
@@ -49,24 +69,26 @@ def test_episode_is_not_published_before_video_and_manifest_upload(monkeypatch, 
             "duration": 70.0,
             "width": 1080,
             "height": 1920,
+            "fps": 24,
+            "video_codec": "h264",
+            "audio_codec": "aac",
+            "subtitles": True,
+            "validated": True,
         },
     )
 
-    assert manifest["video_key"] == "episodes/test-episode-001/video.mp4"
+    assert [item[0] for item in calls] == ["prepare_upload", "commit"]
+    assert uploaded[0][0] == video
+    assert manifest["id"] == "test-episode-001"
     assert manifest["storage"] == "supabase_private"
-    assert len(uploaded) == 3
-    assert uploaded[0][2] == "video/mp4"
-    assert uploaded[1][2] == "application/json"
-    assert uploaded[2][2] == "application/json"
-    assert current_index[0]["id"] == "test-episode-001"
+    assert manifest["validated"] is True
 
 
-def test_episode_rejects_invalid_id_before_upload(monkeypatch, tmp_path):
-    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
-    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "server-only-secret")
+def test_episode_rejects_unsafe_id_before_storage_call(monkeypatch, tmp_path):
+    configure(monkeypatch)
     video = tmp_path / "episode.mp4"
     video.write_bytes(b"v" * 1_100_000)
-    monkeypatch.setattr(storage, "_put_bytes", lambda *args: (_ for _ in ()).throw(AssertionError("must not upload")))
+    monkeypatch.setattr(storage, "_call", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("must not call storage")))
 
     try:
         storage.store_episode(video, {"id": "../public"})
@@ -76,22 +98,37 @@ def test_episode_rejects_invalid_id_before_upload(monkeypatch, tmp_path):
         raise AssertionError("Unsafe episode ID must be rejected")
 
 
-def test_signed_url_is_private_and_limited_lifetime(monkeypatch):
-    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
-    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "server-only-secret")
-    calls = []
+def test_list_get_and_signed_url_use_the_private_broker(monkeypatch):
+    configure(monkeypatch)
+    actions = []
 
-    def fake_request(route, method="GET", **kwargs):
-        calls.append((route, method, kwargs.get("payload")))
-        return {"signedURL": "/object/sign/brainlattice-episodes/episodes/a/video.mp4?token=abc"}
+    def fake_call(action, **values):
+        actions.append((action, values))
+        if action == "list":
+            return {"episodes": [{"id": "episode-0001", "validated": True}]}
+        if action == "get":
+            return {"episode": {"id": values["id"], "validated": True}}
+        if action == "sign":
+            return {"signed_url": "https://example.supabase.co/storage/v1/object/sign/private.mp4?token=temporary"}
+        raise AssertionError(action)
 
-    monkeypatch.setattr(storage, "_request", fake_request)
-    url = storage.signed_url(
-        "episodes/a/video.mp4",
-        download_name="BrainLattice-episode.mp4",
-        expires_in=99999,
-    )
+    monkeypatch.setattr(storage, "_call", fake_call)
 
-    assert url.startswith("https://example.supabase.co/storage/v1/object/sign/")
-    assert calls[0][2]["expiresIn"] == 3600
-    assert calls[0][2]["download"] == "BrainLattice-episode.mp4"
+    assert storage.list_episodes()[0]["id"] == "episode-0001"
+    assert storage.get_episode("episode-0001")["validated"] is True
+    url = storage.signed_url("episodes/episode-0001/video.mp4", download_name="episode.mp4")
+    assert url.startswith("https://example.supabase.co/")
+    assert [action for action, _ in actions] == ["list", "get", "sign"]
+    assert actions[-1][1]["download"] is True
+
+
+def test_signed_upload_host_must_match_supabase_project(monkeypatch, tmp_path):
+    configure(monkeypatch)
+    file_path = tmp_path / "episode.mp4"
+    file_path.write_bytes(b"file")
+    try:
+        storage._upload_signed_file(file_path, "https://attacker.example/upload")
+    except storage.StorageError as exc:
+        assert "unexpected signed upload host" in str(exc)
+    else:
+        raise AssertionError("Unexpected signed upload host must be rejected")
