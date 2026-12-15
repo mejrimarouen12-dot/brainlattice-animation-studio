@@ -449,11 +449,21 @@ def build_scene():
     if not speech_cues:
         raise RuntimeError("Speech-timed caption data is required before building Pip's facial animation.")
     pip_root = build_pip((mats["orange"],mats["cream"],mats["dark"],mats["teal"],mats["copper"],mats["glass"],mats["white"],mats["black"],mats["inner"]), speech_cues)
-    # Pip steps slightly toward camera for the eruption reveal, keeping the character readable in the wide composition.
-    key(pip_root, 1120, scale=(1.0, 1.0, 1.0))
-    key(pip_root, 1121, scale=(1.25, 1.25, 1.25))
-    key(pip_root, 1390, scale=(1.25, 1.25, 1.25))
-    key(pip_root, 1391, scale=(1.0, 1.0, 1.0))
+    # Pull Pip into the foreground for the conduit and eruption story beats.
+    # The camera can still show the science environment, but Pip must remain a readable guide.
+    for frame, location, scale in (
+        (1, (-3.6, -7.2, 0.0), (1.0, 1.0, 1.0)),
+        (670, (-3.6, -7.2, 0.0), (1.0, 1.0, 1.0)),
+        (671, (-3.8, -11.5, 0.0), (1.32, 1.32, 1.32)),
+        (910, (-3.8, -11.5, 0.0), (1.32, 1.32, 1.32)),
+        (911, (-3.9, -12.5, 0.0), (1.55, 1.55, 1.55)),
+        (1120, (-3.9, -12.5, 0.0), (1.55, 1.55, 1.55)),
+        (1121, (-3.9, -12.5, 0.0), (1.55, 1.55, 1.55)),
+        (1390, (-3.9, -12.5, 0.0), (1.55, 1.55, 1.55)),
+        (1391, (-3.6, -7.2, 0.0), (1.0, 1.0, 1.0)),
+        (1680, (-3.6, -7.2, 0.0), (1.0, 1.0, 1.0)),
+    ):
+        key(pip_root, frame, location=location, scale=scale)
     set_smooth_keys(pip_root)
 
     def area(name, loc, power, color, size, target):
@@ -513,10 +523,10 @@ def build_scene():
         cam.keyframe_insert(data_path="location", frame=frame)
         cam.keyframe_insert(data_path="rotation_euler", frame=frame)
     set_smooth_keys(cam)
-    # Widen the eruption shot to include the summit, lava fountains and Pip together.
+    # Keep the eruption fountain visible while using the closer foreground Pip to retain character readability.
     for frame, lens in (
         (1, 38), (910, 38), (911, 38), (1120, 38),
-        (1121, 22.5), (1390, 22.5), (1391, 38), (1680, 38)
+        (1121, 24.5), (1390, 24.5), (1391, 38), (1680, 38)
     ):
         cam.data.lens = lens
         cam.data.keyframe_insert(data_path="lens", frame=frame)
@@ -562,7 +572,7 @@ def build_scene():
             )
         if frame in full_body_frames:
             height_ratio = bounds["top"] - bounds["bottom"]
-            minimum_height = 0.18 if frame == 1200 else 0.22
+            minimum_height = 0.36 if frame == 1200 else (0.32 if frame == 900 else 0.22)
             if not (
                 bounds["left"] >= 0.025 and bounds["right"] <= 0.975
                 and bounds["bottom"] >= 0.035 and bounds["top"] <= 0.965
