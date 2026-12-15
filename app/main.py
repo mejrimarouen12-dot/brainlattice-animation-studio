@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 import base64, binascii, secrets
 from pydantic import BaseModel, Field
 from app.youtube_package import volcano_youtube_package
+from app import storage
 
 ROOT=Path(__file__).resolve().parent.parent
 OUT=ROOT/'output'; OUT.mkdir(exist_ok=True)
@@ -173,7 +174,8 @@ def run_job(job_id,project):
   check=subprocess.run(['ffprobe','-v','error','-show_entries','format=duration:stream=codec_type,codec_name,width,height','-of','json',str(final)],check=True,capture_output=True,text=True); info=json.loads(check.stdout); duration=float(info['format']['duration']); streams=info['streams']; v=next(s for s in streams if s.get('codec_type')=='video'); a=next(s for s in streams if s.get('codec_type')=='audio')
   if duration<60 or v.get('width')!=1080 or v.get('height')!=1920 or a.get('codec_name')!='aac': raise RuntimeError(f'Validation failed: {duration:.1f}s {v.get("width")}x{v.get("height")} audio={a.get("codec_name")}')
   if not srt.exists() or voice.stat().st_size<10000: raise RuntimeError('Narration or subtitle validation failed')
-  job.update(status='complete',progress=100,message='MP4 passed technical checks',file=str(final),duration=round(duration,2),width=1080,height=1920,audio=True,subtitles=True)
+  manifest=storage.store_episode(final,{'id':job_id,'title':project.title,'duration':round(duration,2),'width':1080,'height':1920,'fps':24,'video_codec':'h264','audio_codec':'aac','subtitles':True,'validated':True})
+  job.update(status='complete',progress=100,message='MP4 passed technical checks and was saved to the private episode library',file=str(final),object_key=manifest['video_key'],duration=round(duration,2),width=1080,height=1920,audio=True,subtitles=True)
  except Exception as e: job.update(status='failed',message=str(e)[:1000])
 LOGIN_HTML="""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -231,13 +233,17 @@ def logout():
 @app.get('/',response_class=HTMLResponse)
 def home():return (ROOT/'static/index.html').read_text(encoding='utf-8')
 @app.get('/api/health')
-def health():return {'ok':True,'ffmpeg':bool(shutil.which('ffmpeg')),'ffprobe':bool(shutil.which('ffprobe')),'edge_tts':bool(shutil.which('edge-tts')),'agnes_key_configured':bool(os.getenv('AGNES_API_KEY'))}
+def health():
+ s=storage.status()
+ return {'ok':True,'ffmpeg':bool(shutil.which('ffmpeg')),'ffprobe':bool(shutil.which('ffprobe')),'edge_tts':bool(shutil.which('edge-tts')),'agnes_key_configured':bool(os.getenv('AGNES_API_KEY')),'agnes_generation_enabled':os.getenv('AGNES_ALLOW_BILLABLE','').lower()=='true','persistent_storage_configured':s['configured'],'storage_provider':s['provider'],'storage_bucket':s['bucket']}
 @app.get('/api/projects/volcano/youtube-package')
 def volcano_package():
  return volcano_youtube_package()
 
 @app.post('/api/projects/volcano')
 def create_volcano(background:BackgroundTasks):
+ if os.getenv('AGNES_ALLOW_BILLABLE','').lower()!='true':raise HTTPException(503,'The current Agnes video backend is disabled because it may consume paid credits. No generation request was sent.')
+ if not storage.is_configured():raise HTTPException(503,'Private persistent episode storage is not configured. The site will not create a video that could disappear after a Render restart.')
  if not os.getenv('AGNES_API_KEY'):raise HTTPException(503,'Private Agnes API key is not configured on server')
  missing=[x for x in ('ffmpeg','ffprobe','edge-tts') if not shutil.which(x)]
  if missing:raise HTTPException(503,'Missing server dependencies: '+', '.join(missing))
@@ -247,12 +253,55 @@ def create_volcano(background:BackgroundTasks):
  background.add_task(run_job,job_id,DEFAULT);return {'job_id':job_id,'status':'queued'}
 @app.get('/api/jobs/{job_id}')
 def job_status(job_id:str):
- if job_id not in JOBS:raise HTTPException(404,'Job not found')
- j=JOBS[job_id].copy(); j.pop('file',None)
- if JOBS[job_id].get('file'):j['download_url']=f'/api/jobs/{job_id}/download'
- return j
+ if job_id in JOBS:
+  j=JOBS[job_id].copy(); j.pop('file',None); j.pop('object_key',None)
+  if JOBS[job_id].get('object_key'):
+   j['download_url']=f'/api/jobs/{job_id}/download'; j['stream_url']=f'/api/jobs/{job_id}/stream'
+  return j
+ try: episode=storage.get_episode(job_id)
+ except storage.StorageError as exc: raise HTTPException(503,str(exc))
+ if not episode: raise HTTPException(404,'Job or saved episode not found')
+ return {'job_id':job_id,'status':'complete','progress':100,'message':'Validated MP4 is available in the private episode library','duration':episode.get('duration'),'width':episode.get('width'),'height':episode.get('height'),'download_url':f'/api/jobs/{job_id}/download','stream_url':f'/api/jobs/{job_id}/stream'}
+@app.get('/api/episodes')
+def episodes():
+ try: items=storage.list_episodes()
+ except storage.StorageError as exc: raise HTTPException(503,str(exc))
+ return {'episodes':[{'id':x['id'],'title':x.get('title','BrainLattice episode'),'duration':x.get('duration'),'width':x.get('width'),'height':x.get('height'),'created_at':x.get('created_at'),'stream_url':f"/api/episodes/{x['id']}/stream",'download_url':f"/api/episodes/{x['id']}/download"} for x in items]}
+@app.get('/api/episodes/{episode_id}/stream')
+def episode_stream(episode_id:str):
+ try: episode=storage.get_episode(episode_id)
+ except storage.StorageError as exc: raise HTTPException(503,str(exc))
+ if not episode: raise HTTPException(404,'Saved episode not found')
+ try: return RedirectResponse(storage.signed_url(episode['video_key']))
+ except storage.StorageError as exc: raise HTTPException(503,str(exc))
+@app.get('/api/episodes/{episode_id}/download')
+def episode_download(episode_id:str):
+ try: episode=storage.get_episode(episode_id)
+ except storage.StorageError as exc: raise HTTPException(503,str(exc))
+ if not episode: raise HTTPException(404,'Saved episode not found')
+ try: return RedirectResponse(storage.signed_url(episode['video_key'],download_name=f"BrainLattice-{episode_id}.mp4"))
+ except storage.StorageError as exc: raise HTTPException(503,str(exc))
+@app.get('/api/jobs/{job_id}/stream')
+def job_stream(job_id:str):
+ j=JOBS.get(job_id)
+ if j and j.get('status')=='complete' and j.get('object_key'):
+  key=j['object_key']
+ else:
+  try: episode=storage.get_episode(job_id)
+  except storage.StorageError as exc: raise HTTPException(503,str(exc))
+  if not episode: raise HTTPException(404,'Validated MP4 not available')
+  key=episode['video_key']
+ try: return RedirectResponse(storage.signed_url(key))
+ except storage.StorageError as exc: raise HTTPException(503,str(exc))
 @app.get('/api/jobs/{job_id}/download')
 def download(job_id:str):
  j=JOBS.get(job_id)
- if not j or j.get('status')!='complete' or not j.get('file'):raise HTTPException(404,'Validated MP4 not available')
- return FileResponse(j['file'],media_type='video/mp4',filename='BrainLattice-Volcano.mp4')
+ if j and j.get('status')=='complete' and j.get('object_key'):
+  key=j['object_key']
+ else:
+  try: episode=storage.get_episode(job_id)
+  except storage.StorageError as exc: raise HTTPException(503,str(exc))
+  if not episode: raise HTTPException(404,'Validated MP4 not available')
+  key=episode['video_key']
+ try: return RedirectResponse(storage.signed_url(key,download_name=f'BrainLattice-{job_id}.mp4'))
+ except storage.StorageError as exc: raise HTTPException(503,str(exc))
