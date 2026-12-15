@@ -12,9 +12,13 @@ This branch adds an independent Blender/Cycles renderer for the first Pip episod
 
 ## Run in a free Colab session
 
-Open `colab/BrainLattice_Free_Blender_Render.ipynb` in Google Colab. Select a free GPU runtime, then use **Runtime → Run all**. It generates narration and timed subtitles before the 3D scene so Pip's mouth animation follows the speech intervals. It downloads the official Blender 4.5.17 Linux build, creates the scene, renders seven GPU test frames (intro close-up, pull-back, talking-mouth check, magma cutaway, crater, eruption, and closing character shot), renders the full animation, assembles the MP4, and offers the resulting file for download.
+Open `colab/BrainLattice_Free_Blender_Render.ipynb` in Google Colab. Select a free GPU runtime, then use **Runtime → Run all**. It generates narration and timed subtitles before the 3D scene so Pip's mouth animation follows the speech intervals. It downloads the official Blender 4.5.17 Linux build, creates the scene, renders seven GPU test frames (intro close-up, pull-back, talking-mouth check, magma cutaway, crater, eruption, and closing character shot), renders the full animation, and assembles the MP4. After technical validation, the final notebook cell uploads the file to the site's private episode library using a short-lived signed upload URL, commits the validated manifest, and also downloads a local copy.
 
 Google Colab's free GPU is not guaranteed and limits fluctuate. Free sessions are interactive and may terminate; this is a user-started notebook workflow, not an always-on private server. No paid plan, card, API key, or paid fallback is used. If Colab does not assign a GPU, the notebook stops before rendering instead of spending hours on CPU.
+
+### Private website delivery setup
+
+The website preview uses a separate Supabase project and a private `brainlattice-episodes` bucket. Before the first site upload, configure the same random value (at least 48 characters) as `BRAINLATTICE_STORAGE_TOKEN` in both the Supabase Edge Function secrets for `brainlattice-video-storage` and the Render preview service environment. Add that same value to Google Colab Secrets under `BRAINLATTICE_STORAGE_TOKEN`, or enter it in the notebook's masked prompt at the final upload step. Also configure `APP_USERNAME`, `APP_PASSWORD`, and `APP_SESSION_SECRET` on the Render preview service to enable the private site login. Never commit or paste these values into source code or a chat message. The bucket is private and capped at 50 MB per video on this starter configuration; the Supabase free-plan storage and bandwidth quotas also apply.
 
 ## Scope and honest quality boundary
 
