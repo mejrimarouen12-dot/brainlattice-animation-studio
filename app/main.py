@@ -34,7 +34,7 @@ def valid_session(token):
 @app.middleware("http")
 async def require_studio_login(request, call_next):
  path=request.url.path
- if path in ("/login","/logout"):
+ if path in ("/login","/logout","/healthz"):
   return await call_next(request)
  user=os.getenv("APP_USERNAME","").strip()
  password=os.getenv("APP_PASSWORD","")
@@ -195,6 +195,10 @@ button{width:100%;margin-top:22px;padding:15px;border:0;border-radius:11px;backg
 <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required>
 <button type="submit">Sign in securely</button></form>
 <p class="note">Your password is checked on the server and is never stored in this page.</p></main></body></html>"""
+
+@app.get("/healthz")
+def service_health():
+ return {"ok":True,"service":"brainlattice-studio"}
 
 @app.get("/login",response_class=HTMLResponse)
 def login_page():
