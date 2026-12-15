@@ -18,31 +18,30 @@ class StorageError(RuntimeError):
     pass
 
 
-def _config() -> tuple[str, str, str, str, str]:
+def _config() -> tuple[str, str, str, str]:
     base_url = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
-    anon_key = os.getenv("SUPABASE_ANON_KEY", "").strip()
     internal_token = os.getenv("BRAINLATTICE_STORAGE_TOKEN", "").strip()
     bucket = os.getenv("SUPABASE_VIDEO_BUCKET", "brainlattice-episodes").strip()
     function_url = os.getenv(
         "SUPABASE_STORAGE_FUNCTION_URL",
         f"{base_url}/functions/v1/brainlattice-video-storage" if base_url else "",
     ).strip()
-    if not base_url or not anon_key or not internal_token or not function_url:
+    if not base_url or not internal_token or not function_url:
         raise StorageError(
-            "Private episode storage is not configured. Set SUPABASE_URL, "
-            "SUPABASE_ANON_KEY and BRAINLATTICE_STORAGE_TOKEN on the BrainLattice service."
+            "Private episode storage is not configured. Set SUPABASE_URL "
+            "and BRAINLATTICE_STORAGE_TOKEN on the BrainLattice service."
         )
     if not base_url.startswith("https://") or not function_url.startswith("https://"):
         raise StorageError("Supabase URLs must use HTTPS.")
     if not bucket or "/" in bucket:
         raise StorageError("SUPABASE_VIDEO_BUCKET must be a non-empty bucket name.")
-    return base_url, anon_key, internal_token, bucket, function_url
+    return base_url, internal_token, bucket, function_url
 
 
 def is_configured() -> bool:
     return all(
         os.getenv(key, "").strip()
-        for key in ("SUPABASE_URL", "SUPABASE_ANON_KEY", "BRAINLATTICE_STORAGE_TOKEN")
+        for key in ("SUPABASE_URL", "BRAINLATTICE_STORAGE_TOKEN")
     )
 
 
@@ -57,14 +56,12 @@ def status() -> dict:
 
 
 def _call(action: str, **values):
-    _, anon_key, internal_token, _, function_url = _config()
+    _, internal_token, _, function_url = _config()
     payload = json.dumps({"action": action, **values}, separators=(",", ":")).encode("utf-8")
     request = Request(
         function_url,
         data=payload,
         headers={
-            "Authorization": f"Bearer {anon_key}",
-            "apikey": anon_key,
             "x-bl-internal-token": internal_token,
             "Content-Type": "application/json",
         },
@@ -86,7 +83,7 @@ def _call(action: str, **values):
 
 
 def _upload_signed_file(video_path: Path, signed_url: str) -> None:
-    base_url, _, _, _, _ = _config()
+    base_url, _, _, _ = _config()
     signed = urlparse(signed_url)
     expected = urlparse(base_url)
     if signed.scheme != "https" or not signed.hostname or signed.hostname != expected.hostname:
@@ -178,7 +175,7 @@ def signed_url(object_key: str, *, download_name: str | None = None, expires_in:
     url = result.get("signed_url")
     if not isinstance(url, str) or not url:
         raise StorageError("Private storage did not return a signed download URL.")
-    base_url, _, _, _, _ = _config()
+    base_url, _, _, _ = _config()
     if urlparse(url).scheme != "https" or urlparse(url).hostname != urlparse(base_url).hostname:
         raise StorageError("Storage returned an unexpected signed download host.")
     return url
