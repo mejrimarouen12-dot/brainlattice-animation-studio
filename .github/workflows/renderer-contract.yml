@@ -9,6 +9,8 @@ on:
       - "colab/**"
       - "app/**"
       - "static/**"
+      - "requirements*.txt"
+      - "Dockerfile"
       - "tests/**"
       - ".github/workflows/renderer-contract.yml"
 
