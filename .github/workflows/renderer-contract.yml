@@ -1,0 +1,122 @@
+name: Blender renderer contract checks
+
+on:
+  push:
+    branches:
+      - feat/free-blender-pipeline
+    paths:
+      - "render_engine/**"
+      - "colab/**"
+      - "app/**"
+      - "static/**"
+      - "requirements*.txt"
+      - "Dockerfile"
+      - "tests/**"
+      - ".github/workflows/renderer-contract.yml"
+
+concurrency:
+  group: blender-renderer-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  source-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile Python sources
+        run: |
+          python -m py_compile app/main.py app/storage.py render_engine/blender_episode.py render_engine/assemble_episode.py tests/test_renderer_contract.py tests/test_storage.py
+      - name: Validate notebook JSON and GPU safety gates
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          notebook = json.loads(Path("colab/BrainLattice_Free_Blender_Render.ipynb").read_text())
+          for index, cell in enumerate(notebook["cells"]):
+              if cell.get("cell_type") == "code":
+                  compile("".join(cell.get("source", [])), f"notebook-cell-{index}", "exec")
+          source = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"])
+          code = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"] if cell.get("cell_type") == "code")
+          assert "nvidia-smi" in source
+          assert "Seven-frame GPU/scene test passed" in source
+          assert "files.download" in source
+          assert "--prepare-audio" in code
+          code_cells = ["".join(cell.get("source", [])) for cell in notebook["cells"] if cell.get("cell_type") == "code"]
+          audio_index = next(i for i, cell in enumerate(code_cells) if "--prepare-audio" in cell)
+          scene_index = next(i for i, cell in enumerate(code_cells) if "Build Pip's Blender scene" in cell)
+          assert audio_index < scene_index, "Narration timing must exist before Blender builds Pip's mouth animation"
+          assert "caption_timing.json" in code
+          assert "AGNES_API_KEY" not in code
+          assert "higgsfield" not in code.lower()
+          assert "runway" not in code.lower()
+          print("Notebook contract and every executable cell syntax OK")
+          PY
+      - name: Ensure FFmpeg dependencies are available
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg fonts-dejavu-core
+          fi
+      - name: Run subtitle and renderer contract tests
+        run: |
+          python -m pip install --quiet pytest
+          python -m pytest -q
+
+  scene-smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Cache official Blender 4.5.17 archive
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/blender-4.5.17-linux-x64.tar.xz
+          key: blender-4.5.17-linux-x64
+      - name: Download official Blender 4.5.17 when cache is empty
+        run: |
+          if [ ! -s "$RUNNER_TEMP/blender-4.5.17-linux-x64.tar.xz" ]; then
+            curl -fL --connect-timeout 20 --retry 6 --retry-all-errors --retry-delay 4 \
+              https://download.blender.org/release/Blender4.5/blender-4.5.17-linux-x64.tar.xz \
+              -o "$RUNNER_TEMP/blender-4.5.17-linux-x64.tar.xz"
+          fi
+          tar -xf "$RUNNER_TEMP/blender-4.5.17-linux-x64.tar.xz" -C "$RUNNER_TEMP"
+      - name: Build scene in explicit CPU test mode
+        env:
+          BL_TEST_CPU: "1"
+          BL_OUTPUT_DIR: ${{ runner.temp }}/pip-scene
+          BL_WIDTH: "540"
+          BL_HEIGHT: "960"
+        run: |
+          mkdir -p "$RUNNER_TEMP/pip-scene"
+          cat > "$RUNNER_TEMP/pip-scene/caption_timing.json" <<'JSON'
+          [{"start":0.1,"end":3.2,"text":"CI scene smoke test"}]
+          JSON
+          "$RUNNER_TEMP/blender-4.5.17-linux-x64/blender" -b --python render_engine/blender_episode.py
+          test -s "$RUNNER_TEMP/pip-scene/pip_episode.blend"
+      - name: Render seven low-resolution story frames
+        run: |
+          BLENDER="$RUNNER_TEMP/blender-4.5.17-linux-x64/blender"
+          BLEND="$RUNNER_TEMP/pip-scene/pip_episode.blend"
+          OUT="$RUNNER_TEMP/pip-scene/preview"
+          mkdir -p "$OUT"
+          for FRAME in 1 6 45 500 900 1200 1680; do
+            "$BLENDER" -b "$BLEND" -o "$OUT/pip_" -f "$FRAME"
+          done
+          test "$(find "$OUT" -maxdepth 1 -name 'pip_*.png' | wc -l)" -eq 7
+      - name: Save preview frames for visual review
+        uses: actions/upload-artifact@v4
+        with:
+          name: pip-blender-scene-smoke-preview
+          path: ${{ runner.temp }}/pip-scene/preview/*.png
+          if-no-files-found: error
+          retention-days: 7

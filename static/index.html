@@ -1,1 +1,116 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BrainLattice Animation Studio</title><style>:root{color-scheme:dark}body{margin:0;background:#0c1422;color:#f5f7fb;font:16px system-ui;display:grid;min-height:100vh;place-items:center}.card{width:min(92vw,560px);background:#18263b;padding:26px;border:1px solid #31445f;border-radius:20px;box-sizing:border-box}h1{margin:0 0 8px}.sub{color:#b9c6d8;line-height:1.5}button{width:100%;padding:16px;border:0;border-radius:12px;background:#ff9855;color:#1b1720;font-weight:800;font-size:17px}button:disabled{opacity:.45}progress{width:100%;height:14px;margin-top:20px}a{color:#8ee3ce;display:block;margin-top:18px}.small{font-size:13px;color:#aab8cb}.pill{display:inline-block;border:1px solid #3e5876;border-radius:99px;padding:5px 10px;font-size:12px;color:#aee7d9}.panel{margin-top:22px;padding:16px;border:1px solid #3e5876;border-radius:14px;background:#101d30}.panel h2{font-size:18px;margin:0 0 8px}.panel button{margin:8px 0;background:#8ee3ce}.package{white-space:pre-wrap;overflow-wrap:anywhere;color:#dce7f5;font-size:13px;line-height:1.55;margin-top:12px}</style><main class="card"><span class="pill">PRIVATE PRODUCTION STUDIO</span><h1>BrainLattice Studio</h1><p class="sub">Episode 001 · Why Do Volcanoes Erupt?</p><p class="sub">7 animated scenes · 70 seconds · English narration · timed captions · ambient audio · vertical MP4.</p><button id="go" disabled>Checking secure server…</button><progress id="bar" max="100" value="0"></progress><p id="status" class="sub">Checking production dependencies.</p><a id="download" hidden>Download validated MP4</a><section class="panel"><h2>YouTube episode package</h2><p class="small">Hook, retention beats, titles, description, chapters, thumbnail brief and review checklist. No publishing or external API calls.</p><button id="packageBtn" type="button">Build YouTube package</button><div id="packageOut" class="package" aria-live="polite"></div></section><p class="small">No auto-publishing. Agnes Flash generates 720P vertical footage (720×1280), then the studio upscales it to 1080×1920. Technical checks do not guarantee cinematic quality or character consistency; review the finished episode before publishing.</p></main><script>const go=document.querySelector('#go'),bar=document.querySelector('#bar'),status=document.querySelector('#status'),dl=document.querySelector('#download'),packageBtn=document.querySelector('#packageBtn'),packageOut=document.querySelector('#packageOut');async function check(){try{let r=await fetch('/api/health'),d=await r.json(),ready=d.agnes_key_configured&&d.ffmpeg&&d.ffprobe&&d.edge_tts;const missing=[];if(!d.agnes_key_configured)missing.push('AGNES_API_KEY');if(!d.ffmpeg)missing.push('FFmpeg');if(!d.ffprobe)missing.push('ffprobe');if(!d.edge_tts)missing.push('Edge TTS');status.textContent=ready?'All server dependencies are ready.':'Missing or unreadable on this Render service: '+missing.join(', ')+'.';go.textContent=ready?'Generate 70-second episode':'Production server not configured';go.disabled=!ready}catch(e){status.textContent='Cannot reach production server.';go.disabled=true}}packageBtn.onclick=async()=>{packageBtn.disabled=true;packageOut.textContent='Building editorial package…';try{const r=await fetch('/api/projects/volcano/youtube-package');const p=await r.json();if(!r.ok)throw Error(p.detail||'Could not build package');const lines=['EPISODE '+p.episode+' — '+p.topic,'','OPENING HOOK',p.hook,'','VIEWER PROMISE',p.promise,'','RETENTION BEATS',...p.retention_beats.map(x=>x.time+' | '+x.purpose+'\\n'+x.line+'\\nVisual: '+x.visual),'','TITLE OPTIONS',...p.titles.map((x,i)=>(i+1)+'. '+x),'','DESCRIPTION',p.description,'','CHAPTERS',...p.chapters.map(x=>x.time+' '+x.title),'','THUMBNAIL BRIEF',p.thumbnail_brief,'','PINNED COMMENT',p.pinned_comment,'','HASHTAGS',p.hashtags.join(' '),'','EDITORIAL CHECKS',...p.editorial_checks.map(x=>'• '+x),'',p.honesty_note];packageOut.textContent=lines.join('\\n')}catch(e){packageOut.textContent='Package unavailable: '+e.message}finally{packageBtn.disabled=false}};check();go.onclick=async()=>{go.disabled=true;dl.hidden=true;bar.value=0;try{let r=await fetch('/api/projects/volcano',{method:'POST'}),d=await r.json();if(!r.ok)throw Error(d.detail||'Could not start');let timer=setInterval(async()=>{try{let x=await fetch('/api/jobs/'+d.job_id),j=await x.json();bar.value=j.progress||0;status.textContent=j.message||j.status;if(j.status==='complete'){clearInterval(timer);dl.href=j.download_url;dl.hidden=false;dl.textContent='Download validated MP4 ('+j.duration+'s)';go.disabled=false}else if(j.status==='failed'){clearInterval(timer);status.textContent='Production stopped: '+j.message;go.disabled=false}}catch(e){clearInterval(timer);status.textContent='Lost connection while checking job.';go.disabled=false}},6000)}catch(e){status.textContent=e.message;go.disabled=false}};</script></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BrainLattice Animation Studio</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0c1422;color:#f5f7fb;font:16px system-ui;min-height:100vh;padding:28px 14px;display:grid;place-items:start center}
+.card{width:min(100%,760px);background:#18263b;padding:24px;border:1px solid #31445f;border-radius:20px}
+h1{margin:8px 0}.sub{color:#b9c6d8;line-height:1.5}.small{font-size:13px;color:#aab8cb}.pill{display:inline-block;border:1px solid #3e5876;border-radius:99px;padding:5px 10px;font-size:12px;color:#aee7d9}
+button{padding:13px 16px;border:0;border-radius:11px;background:#8ee3ce;color:#10202b;font-weight:800;font-size:15px;cursor:pointer}button:disabled{opacity:.42;cursor:not-allowed}
+#go{width:100%;margin-top:8px;background:#ff9855;color:#1b1720;font-size:17px}
+progress{width:100%;height:12px;margin-top:18px}
+a{color:#8ee3ce}.panel{margin-top:22px;padding:16px;border:1px solid #3e5876;border-radius:14px;background:#101d30}.panel h2{font-size:18px;margin:0 0 8px}
+.package{white-space:pre-wrap;overflow-wrap:anywhere;color:#dce7f5;font-size:13px;line-height:1.55;margin-top:12px}
+#episodeList{display:grid;gap:10px;margin-top:14px}.episode{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px;border:1px solid #304966;border-radius:10px;background:#0b1728}.episode-title{color:#f4f7fb;font-weight:700}.episode-meta{color:#9fb0c4;font-size:12px;margin-top:3px}.episode-actions{display:flex;gap:12px;align-items:center;flex-shrink:0}
+video{display:block;width:100%;max-height:72vh;background:#050a11;border-radius:12px;margin-top:14px}
+.note{margin-top:18px;font-size:12px;color:#92a4bb;line-height:1.5}
+</style>
+</head>
+<body>
+<main class="card">
+<span class="pill">PRIVATE PRODUCTION STUDIO</span>
+<h1>BrainLattice Studio</h1>
+<p class="sub">Create and keep finished episodes in one private library.</p>
+<section class="panel">
+<h2>Production status</h2>
+<p id="status" class="sub">Checking secure server and private storage…</p>
+<button id="go" disabled>Free 3D renderer is not connected</button>
+<progress id="bar" max="100" value="0"></progress>
+<p id="jobStatus" class="small">No production job is running.</p>
+</section>
+<section class="panel">
+<h2>Finished episodes</h2>
+<p id="libraryStatus" class="small">Loading private episode library…</p>
+<video id="player" controls playsinline preload="metadata" hidden></video>
+<div id="episodeList"></div>
+</section>
+<section class="panel">
+<h2>YouTube episode package</h2>
+<p class="small">Hook, retention beats, titles, description, chapters, thumbnail brief and review checklist. No publishing or external API calls.</p>
+<button id="packageBtn" type="button">Build YouTube package</button>
+<div id="packageOut" class="package" aria-live="polite"></div>
+</section>
+<p class="note">No auto-publishing. The Blender/Cycles renderer is still an isolated preview worker; it is not connected to the live site generator yet. The old Agnes endpoint is locked by default because it may consume paid credits. A finished MP4 appears here only after validation and successful private-storage upload.</p>
+</main>
+<script>
+const go=document.querySelector('#go'),bar=document.querySelector('#bar'),status=document.querySelector('#status'),jobStatus=document.querySelector('#jobStatus'),player=document.querySelector('#player'),episodeList=document.querySelector('#episodeList'),libraryStatus=document.querySelector('#libraryStatus'),packageBtn=document.querySelector('#packageBtn'),packageOut=document.querySelector('#packageOut');
+let canGenerate=false;
+async function refreshEpisodes(){
+ try{
+  const response=await fetch('/api/episodes',{cache:'no-store'}),data=await response.json();
+  if(!response.ok)throw Error(data.detail||'Private episode storage is not available');
+  episodeList.replaceChildren();
+  const items=Array.isArray(data.episodes)?data.episodes:[];
+  libraryStatus.textContent=items.length?items.length+' saved episode(s).':'No validated episodes have been saved yet.';
+  for(const ep of items){
+   const row=document.createElement('div');row.className='episode';
+   const left=document.createElement('div');
+   const title=document.createElement('div');title.className='episode-title';title.textContent=ep.title||'BrainLattice episode';
+   const meta=document.createElement('div');meta.className='episode-meta';meta.textContent=(ep.duration?Math.round(ep.duration)+' seconds':'Duration pending')+' · '+(ep.width||'—')+'×'+(ep.height||'—');
+   left.append(title,meta);
+   const actions=document.createElement('div');actions.className='episode-actions';
+   const play=document.createElement('button');play.type='button';play.textContent='Play';
+   play.onclick=()=>{player.src=ep.stream_url;player.hidden=false;player.load();player.play().catch(()=>{});};
+   const download=document.createElement('a');download.href=ep.download_url;download.textContent='Download';download.rel='noopener';
+   actions.append(play,download);row.append(left,actions);episodeList.append(row);
+  }
+ }catch(error){libraryStatus.textContent='Library unavailable: '+error.message;}
+}
+async function check(){
+ try{
+  const response=await fetch('/api/health',{cache:'no-store'}),d=await response.json();
+  const missing=[];
+  if(!d.persistent_storage_configured)missing.push('private durable storage is not configured');
+  if(!d.agnes_generation_enabled)missing.push('the old Agnes generator is locked to protect paid credits');
+  if(!d.agnes_key_configured)missing.push('Agnes server key is not present');
+  if(!d.ffmpeg||!d.ffprobe||!d.edge_tts)missing.push('one or more assembly dependencies are missing');
+  canGenerate=missing.length===0;
+  if(canGenerate){status.textContent='Storage and configured generation backend are available.';go.textContent='Generate episode';}
+  else{status.textContent='Generation is safely disabled: '+missing.join('; ')+'.';go.textContent='Free 3D renderer is not connected';}
+  go.disabled=!canGenerate;
+ }catch(error){status.textContent='Cannot reach production server: '+error.message;go.disabled=true;}
+}
+packageBtn.onclick=async()=>{
+ packageBtn.disabled=true;packageOut.textContent='Building editorial package…';
+ try{
+  const response=await fetch('/api/projects/volcano/youtube-package'),p=await response.json();
+  if(!response.ok)throw Error(p.detail||'Could not build package');
+  const lines=['EPISODE '+p.episode+' — '+p.topic,'','OPENING HOOK',p.hook,'','VIEWER PROMISE',p.promise,'','RETENTION BEATS',...p.retention_beats.map(x=>x.time+' | '+x.purpose+'\n'+x.line+'\nVisual: '+x.visual),'','TITLE OPTIONS',...p.titles.map((x,i)=>(i+1)+'. '+x),'','DESCRIPTION',p.description,'','CHAPTERS',...p.chapters.map(x=>x.time+' '+x.title),'','THUMBNAIL BRIEF',p.thumbnail_brief,'','PINNED COMMENT',p.pinned_comment,'','HASHTAGS',p.hashtags.join(' '),'','EDITORIAL CHECKS',...p.editorial_checks.map(x=>'• '+x),'',p.honesty_note];
+  packageOut.textContent=lines.join('\n');
+ }catch(error){packageOut.textContent='Package unavailable: '+error.message}
+ finally{packageBtn.disabled=false;}
+};
+go.onclick=async()=>{
+ if(!canGenerate)return;
+ go.disabled=true;bar.value=0;jobStatus.textContent='Starting production…';
+ try{
+  const response=await fetch('/api/projects/volcano',{method:'POST'}),data=await response.json();
+  if(!response.ok)throw Error(data.detail||'Could not start production');
+  const timer=setInterval(async()=>{
+   try{
+    const poll=await fetch('/api/jobs/'+encodeURIComponent(data.job_id),{cache:'no-store'}),job=await poll.json();
+    if(!poll.ok)throw Error(job.detail||'Could not read job status');
+    bar.value=job.progress||0;jobStatus.textContent=job.message||job.status;
+    if(job.status==='complete'){
+     clearInterval(timer);player.src=job.stream_url;player.hidden=false;player.load();await refreshEpisodes();go.disabled=false;
+    }else if(job.status==='failed'){
+     clearInterval(timer);jobStatus.textContent='Production stopped: '+job.message;go.disabled=false;
+    }
+   }catch(error){clearInterval(timer);jobStatus.textContent='Job status unavailable: '+error.message;go.disabled=false;}
+  },6000);
+ }catch(error){jobStatus.textContent=error.message;go.disabled=false;}
+};
+check();refreshEpisodes();
+</script>
+</body></html>
