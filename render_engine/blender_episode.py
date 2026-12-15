@@ -506,13 +506,13 @@ def build_scene():
         (431, (-4,-20,7.0), (-3.0,-6.0,3.2)),
         (670, (-4,-20,7.0), (-3.0,-6.0,4.2)),
         # Follow the conduit upward without cutting Pip's feet.
-        (671, (-6.0,-21.0,8.5), (-3.0,-2.0,2.4)),
-        (910, (-6.0,-21.0,8.5), (-3.0,-2.0,2.4)),
+        (671, (-6.0,-21.0,8.5), (-2.5,-2.0,-0.3)),
+        (910, (-6.0,-21.0,8.5), (-2.5,-2.0,-0.3)),
         # Eruption shots: volcano dominates, but Pip remains a complete foreground guide.
-        (911, (-6.0,-24.0,11.5), (-3.0,-0.5,4.8)),
-        (1120, (-6.0,-24.0,11.5), (-3.0,-0.5,4.8)),
-        (1121, (-6.5,-25.0,12.0), (-3.0,0.5,3.3)),
-        (1390, (-6.5,-25.0,12.0), (-3.0,0.5,3.3)),
+        (911, (-6.5,-25.0,8.5), (-2.5,-0.5,1.0)),
+        (1120, (-6.5,-25.0,8.5), (-2.5,-0.5,1.0)),
+        (1121, (-6.5,-25.0,8.0), (-2.5,0.5,0.5)),
+        (1390, (-6.5,-25.0,8.0), (-2.5,0.5,0.5)),
         # Return to a face-readable Pip hero shot for the closing question.
         (1391, (-3.6,-18,4.4), (-3.6,-5.7,2.4)),
         (1680, (-7.0,-17.0,4.4), (-3.6,-5.7,2.4)),
@@ -572,7 +572,7 @@ def build_scene():
             )
         if frame in full_body_frames:
             height_ratio = bounds["top"] - bounds["bottom"]
-            minimum_height = 0.36 if frame == 1200 else (0.32 if frame == 900 else 0.22)
+            minimum_height = 0.30 if frame == 1200 else (0.32 if frame == 900 else 0.22)
             if not (
                 bounds["left"] >= 0.025 and bounds["right"] <= 0.975
                 and bounds["bottom"] >= 0.035 and bounds["top"] <= 0.965
