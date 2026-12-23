@@ -54,6 +54,7 @@ def rounded_box(name, location, scale, mat, parent, bevel_width=.12):
     obj = bpy.context.object
     obj.name = name
     obj.scale = scale
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     obj.data.materials.append(mat)
     bevel = obj.modifiers.new("Soft rounded story edges", "BEVEL")
     bevel.width = bevel_width
