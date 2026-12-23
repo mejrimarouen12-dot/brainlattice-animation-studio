@@ -49,6 +49,23 @@ def orb(name, location, scale, mat, parent, segments=32, rings=20):
     return attach(rig.sphere(name, location, scale, mat, segments=segments, rings=rings), parent)
 
 
+def rounded_box(name, location, scale, mat, parent, bevel_width=.12):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0))
+    obj = bpy.context.object
+    obj.name = name
+    obj.scale = scale
+    obj.data.materials.append(mat)
+    bevel = obj.modifiers.new("Soft rounded story edges", "BEVEL")
+    bevel.width = bevel_width
+    bevel.segments = 4
+    bevel.profile = .5
+    normal = obj.modifiers.new("Weighted story normals", "WEIGHTED_NORMAL")
+    normal.keep_sharp = True
+    attach(obj, parent)
+    obj.location = location
+    return obj
+
+
 def spike(name, location, bottom, top, depth, mat, parent, vertices=32):
     return attach(rig.cone(name, location, bottom, top, depth, mat, vertices), parent)
 
@@ -201,8 +218,8 @@ def build_forest(group, m):
     soil_top = rig.material("Forest | soft moss ground", (.12,.28,.075), .9)
     bark = m["brown"]
     if stage == 0:  # A seed waits in dark soil.
-        orb("Seed | soil mound", (0,4.0,1.55), (2.9,.72,.60), soil, group, 48, 24)
-        orb("Seed | green moss top", (0,3.86,1.90), (2.8,.66,.20), soil_top, group, 48, 20)
+        rounded_box("Seed | layered soil cross section", (0,4.0,1.30), (6.0,1.25,.92), soil, group, .18)
+        rounded_box("Seed | soft moss topsoil", (0,3.98,1.80), (6.0,1.22,.16), soil_top, group, .08)
         seed = orb("Seed | warm golden seed", (-.1,3.05,2.18), (.40,.25,.56), m["yellow"], group)
         seam = line("Seed | central seam", [(-.1,2.79,1.92),(-.08,2.78,2.18),(-.1,2.80,2.42)], .025, bark, group)
         rig.key(seed,241,rotation=(0,0,-.12)); rig.key(seed,480,rotation=(0,0,.12))
@@ -210,8 +227,8 @@ def build_forest(group, m):
             pebble=orb("Seed | soil pebble",(-2.2+i*.4,3.0+(i%3)*.15,2.0),(.09,.07,.06),bark,group,12,8)
             rig.key(pebble,241,location=pebble.location.copy()); rig.key(pebble,480,location=(pebble.location.x+.06,pebble.location.y,pebble.location.z+.04))
     elif stage == 1:  # Rain wakes the seed.
-        orb("Rain | soft earth bed",(0,4.1,1.45),(3.1,.7,.48),soil,group,48,24)
-        orb("Rain | moss carpet",(0,3.95,1.78),(3.0,.68,.18),soil_top,group,48,20)
+        rounded_box("Rain | layered earth bed",(0,4.05,1.30),(6.1,1.25,.92),soil,group,.18)
+        rounded_box("Rain | green grass surface",(0,4.00,1.80),(6.0,1.22,.16),soil_top,group,.08)
         seed=orb("Rain | opening seed",(-.1,3.05,2.08),(.42,.24,.45),m["yellow"],group)
         for i in range(18):
             x=-2.2+(i%6)*.85; z=2.8+(i//6)*.52
@@ -221,8 +238,8 @@ def build_forest(group, m):
             ripple=line("Rain | water ripple",[(-.6+i*.2,2.95,1.98),(-.5+i*.2,2.94,2.01),(-.4+i*.2,2.95,1.98)],.018,m["whiteGlow"],group)
             rig.key(ripple,241,scale=(.3,.3,.3)); rig.key(ripple,480,scale=(1.5,1.5,1.5))
     elif stage == 2:  # Roots spread through a soil cutaway.
-        orb("Roots | soil cross section",(0,4.2,1.3),(3.2,.72,.62),soil,group,48,24)
-        orb("Roots | grassy surface",(0,3.95,1.72),(3.1,.66,.15),soil_top,group,48,20)
+        rounded_box("Roots | cutaway soil block",(0,4.05,1.30),(6.2,1.25,.96),soil,group,.16)
+        rounded_box("Roots | thin grass surface",(0,4.00,1.82),(6.1,1.22,.14),soil_top,group,.06)
         line("Roots | main taproot",[(-.05,3.0,2.2),(-.05,3.0,1.65),(-.12,3.0,1.2),(-.35,3.0,.88)],.11,m["cream"],group)
         for i,side in enumerate((-1,1)):
             line("Roots | branching root "+str(i),[(-.1,3.02,1.65),(.35*side,3.0,1.42),(.85*side,3.0,1.12),(1.25*side,3.0,.96)],.065,m["cream"],group)
@@ -233,8 +250,8 @@ def build_forest(group, m):
             nutrient=orb("Roots | glowing water mineral",( -1.8+(i%4)*1.15,2.8,.85+(i//4)*.45),(.055,.055,.055),m["cyan"],group,12,8)
             rig.key(nutrient,241,location=nutrient.location.copy()); rig.key(nutrient,480,location=(nutrient.location.x+.25,2.8,nutrient.location.z+.38))
     elif stage == 3:  # A green shoot breaks into sunlight.
-        orb("Sprout | soil mound",(0,4.1,1.45),(3.0,.7,.45),soil,group,48,24)
-        orb("Sprout | moss surface",(0,3.95,1.76),(2.95,.66,.15),soil_top,group,48,20)
+        rounded_box("Sprout | soft earth bed",(0,4.05,1.30),(6.0,1.25,.90),soil,group,.16)
+        rounded_box("Sprout | green grass surface",(0,4.00,1.78),(6.0,1.22,.14),soil_top,group,.06)
         line("Sprout | curved stem",[(-.1,3.2,1.8),(-.08,3.15,2.4),(.02,3.12,2.95),(.25,3.1,3.35)],.095,m["green"],group)
         for side in (-1,1):
             leaf=orb("Sprout | first bright leaf",(.25+side*.38,3.08,3.05),(.42,.10,.20),m["leaf"],group)
