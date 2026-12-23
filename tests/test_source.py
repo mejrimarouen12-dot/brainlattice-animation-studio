@@ -78,3 +78,9 @@ def test_forest_stage_is_passed_explicitly_per_script_beat():
     assert "def build_forest(group, m, stage=0):" in BLENDER
     assert "builder(group, m, index)" in BLENDER
     assert "BL_SCENE_INDEX" not in BLENDER
+
+def test_scene_parenting_preserves_authored_prop_scales():
+    assert "location = obj.location.copy()" in BLENDER
+    assert "scale = obj.scale.copy()" in BLENDER
+    assert "obj.matrix_parent_inverse.identity()" in BLENDER
+    assert "obj.matrix_world = world" not in BLENDER
