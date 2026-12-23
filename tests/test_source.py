@@ -40,6 +40,9 @@ def test_blender_script_creates_animated_topic_specific_sets():
     assert "remap_beat_animation(obj, start, end)" in BLENDER
     assert "group.location = (-3.2, -2.0, 0.0)" in BLENDER
     assert "group.scale = (0.70, 0.70, 0.70)" in BLENDER
+    assert "unparented = [obj.name for obj in beat_objects if obj.parent != group]" in BLENDER
+    assert "SCENE_GROUP_VISIBILITY" in BLENDER
+    assert "active_groups != [expected_index + 1]" in BLENDER
     assert "rig.build_pip(" in BLENDER
     assert "scene.cycles.device = \"GPU\"" in BLENDER
     assert "No supported NVIDIA GPU" in BLENDER
