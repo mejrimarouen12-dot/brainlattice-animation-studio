@@ -277,7 +277,7 @@ def build_animal(group, m):
                 (.045,.028,.05),m["whiteGlow"],group,12,8)
         beak=spike("Animal | owl golden beak",(1.0,4.02+side*.72,4.30),
                    .13,.012,.25,m["yellow"],group,24)
-        beak.rotation_euler[0]=math.radians(90*side)
+        beak.rotation_euler[0]=math.radians(-90*side)
     wings=[]
     for side in (-1,1):
         wing=orb("Animal | owl wing",(1.0+side*.66,4.18,3.70),
