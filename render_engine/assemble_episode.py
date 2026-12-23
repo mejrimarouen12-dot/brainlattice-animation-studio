@@ -259,12 +259,31 @@ def assemble(frames: Path, output: Path, work: Path) -> dict:
 
 
 def main() -> int:
+    global NARRATION
     parser = argparse.ArgumentParser()
+    parser.add_argument("--script-plan", default="", help="JSON plan generated from a user-provided narration script")
     parser.add_argument("--frames", default="/content/brainlattice_job/frames")
     parser.add_argument("--work", default="/content/brainlattice_job")
     parser.add_argument("--output", default="/content/brainlattice_job/BrainLattice_Pip_Volcano.mp4")
     parser.add_argument("--prepare-audio", action="store_true", help="Generate narration, speech-timed captions and sound assets only")
     args = parser.parse_args()
+    if args.script_plan:
+        plan_path = Path(args.script_plan)
+        if not plan_path.is_file():
+            raise FileNotFoundError(f"Script plan not found: {plan_path}")
+        plan = json.loads(plan_path.read_text(encoding="utf-8"))
+        if plan.get("schema_version") != 1 or plan.get("duration_seconds") != int(DURATION):
+            raise RuntimeError("Unsupported script plan or duration; expected a version-1 70-second plan.")
+        scenes = plan.get("scenes")
+        if not isinstance(scenes, list) or len(scenes) != 7:
+            raise RuntimeError("The script plan must contain exactly seven timed scenes.")
+        narration = str(plan.get("narration", "")).strip()
+        if len(narration.split()) < 115:
+            raise RuntimeError("Script plan narration is too short for the 70-second episode.")
+        if " ".join(" ".join(str(scene.get("narration", "")) for scene in scenes).split()) != " ".join(narration.split()):
+            raise RuntimeError("Scene narration does not match the supplied script.")
+        NARRATION = narration
+        print(f"Using supplied script plan: {plan.get('title', 'Untitled')} ({plan.get('word_count')} words)")
     work = Path(args.work)
     work.mkdir(parents=True, exist_ok=True)
     if args.prepare_audio:
