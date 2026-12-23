@@ -58,16 +58,17 @@ def line(name, points, radius, mat, parent, cyclic=False):
 
 
 def animate_scale(group, start, end):
-    group.scale = (0.001, 0.001, 0.001)
+    base = tuple(float(value) for value in group.scale)
+    hidden = tuple(value * 0.001 for value in base)
     if start <= 1:
-        rig.key(group, 1, scale=(1, 1, 1))
+        rig.key(group, 1, scale=base)
     else:
-        rig.key(group, 1, scale=(0.001, 0.001, 0.001))
-        rig.key(group, start - 1, scale=(0.001, 0.001, 0.001))
-        rig.key(group, start, scale=(1, 1, 1))
-    rig.key(group, end, scale=(1, 1, 1))
+        rig.key(group, 1, scale=hidden)
+        rig.key(group, start - 1, scale=hidden)
+        rig.key(group, start, scale=base)
+    rig.key(group, end, scale=base)
     if end < TOTAL_FRAMES:
-        rig.key(group, end + 1, scale=(0.001, 0.001, 0.001))
+        rig.key(group, end + 1, scale=hidden)
     rig.set_smooth_keys(group)
 
 def remap_beat_animation(obj, start, end):
@@ -326,7 +327,8 @@ def build_scene():
         beat_objects = set(bpy.data.objects) - objects_before
         for obj in beat_objects:
             remap_beat_animation(obj, start, end)
-        group.location = (-1.35, -2.0, 0.0)
+        group.location = (-3.2, -2.0, 0.0)
+        group.scale = (0.70, 0.70, 0.70)
         animate_scale(group, start, end)
         groups.append(group)
 
@@ -361,21 +363,21 @@ def build_scene():
     cam = bpy.data.objects.new("Pip | script cinematic vertical camera", cam_data)
     bpy.context.collection.objects.link(cam)
     scene.camera = cam
-    cam.data.lens = 48
+    cam.data.lens = 40
     cam.data.sensor_fit = "VERTICAL"
-    # Keep Pip's face large and readable while moving the topic-specific 3D set through the upper frame.
+    # Composition keeps Pip fully inside the lower frame; compact topic sets sit behind and above him.
     camera_shots = [
         (1, (-3.6,-15.0,4.1), (-3.6,-6.5,2.4)),
-        (44, (-3.2,-18.0,6.0), (-2.15,-5.6,3.35)),
+        (44, (-3.2,-17.0,6.0), (-3.2,-5.7,3.25)),
     ]
     for i in range(1, 7):
         frame = i * 240 + 1
         camera_shots.append((
             frame,
-            (-3.25 - .10 * (i % 2), -18.2, 6.0 + .12 * (i % 3)),
-            (-2.15, -5.5, 3.35 + .08 * (i % 2)),
+            (-3.2 - .06 * (i % 2), -17.2, 6.0 + .10 * (i % 3)),
+            (-3.2, -5.7, 3.25 + .06 * (i % 2)),
         ))
-    camera_shots.append((1680, (-3.5,-15.5,4.8), (-3.5,-6.2,2.7)))
+    camera_shots.append((1680, (-3.6,-15.5,4.8), (-3.6,-6.2,2.7)))
     for frame, loc, target in camera_shots:
         cam.location = loc
         cam.rotation_euler = (Vector(target)-cam.location).to_track_quat("-Z","Y").to_euler()
