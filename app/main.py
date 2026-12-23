@@ -335,16 +335,9 @@ def worker_fail(payload:WorkerProgressRequest,request:Request):
  return {'job_id':payload.job_id,'status':updated['status'],'error':updated.get('error')}
 
 @app.post('/api/projects/volcano')
-def create_volcano(background:BackgroundTasks):
- if os.getenv('AGNES_ALLOW_BILLABLE','').lower()!='true':raise HTTPException(503,'The current Agnes video backend is disabled because it may consume paid credits. No generation request was sent.')
- if not storage.is_configured():raise HTTPException(503,'Private persistent episode storage is not configured. The site will not create a video that could disappear after a Render restart.')
- if not os.getenv('AGNES_API_KEY'):raise HTTPException(503,'Private Agnes API key is not configured on server')
- missing=[x for x in ('ffmpeg','ffprobe','edge-tts') if not shutil.which(x)]
- if missing:raise HTTPException(503,'Missing server dependencies: '+', '.join(missing))
- with LOCK:
-  if any(j.get('status') not in ('complete','failed') for j in JOBS.values()):raise HTTPException(409,'A production job is already running')
-  job_id=str(uuid.uuid4()); JOBS[job_id]={'status':'queued','progress':0,'message':'Queued','file':None}
- background.add_task(run_job,job_id,DEFAULT);return {'job_id':job_id,'status':'queued'}
+def create_volcano():
+ raise HTTPException(410,'The old provider-based volcano endpoint is permanently disabled. Submit a script using /api/script-jobs and run the free Blender worker.')
+
 @app.get('/api/jobs/{job_id}')
 def job_status(job_id:str):
  if job_id in JOBS:
