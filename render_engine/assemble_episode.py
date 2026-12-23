@@ -149,7 +149,7 @@ def make_audio(work: Path) -> tuple[Path, Path, Path]:
         "-f", "lavfi", "-i", f"anoisesrc=color=pink:amplitude=0.012:sample_rate=48000:duration={DURATION}",
         "-filter_complex",
         "[0:a]volume=0.030,tremolo=f=0.12:d=0.18[a0];[1:a]volume=0.022,tremolo=f=0.10:d=0.16[a1];"
-        "[2:a]volume=0.018,tremolo=f=0.08:d=0.14[a2];[3:a]volume=0.012[a3];"
+        "[2:a]volume=0.018,tremolo=f=0.10:d=0.14[a2];[3:a]volume=0.012[a3];"
         "[4:a]lowpass=f=1400,highpass=f=500,volume=0.10[a4];"
         "[a0][a1][a2][a3][a4]amix=inputs=5:duration=longest:normalize=0,"
         "afade=t=in:st=0:d=4,afade=t=out:st=65:d=5[m]",
