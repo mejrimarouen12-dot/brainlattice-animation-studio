@@ -72,3 +72,9 @@ def test_generic_audio_and_free_library_size_contract():
     assert "eruption_rumble.wav" not in assembler
     assert '"-maxrate", "4M", "-bufsize", "8M"' in assembler
     assert '"-preset", "medium", "-crf", "22"' in assembler
+
+
+def test_forest_stage_is_passed_explicitly_per_script_beat():
+    assert "def build_forest(group, m, stage=0):" in BLENDER
+    assert "builder(group, m, index)" in BLENDER
+    assert "BL_SCENE_INDEX" not in BLENDER
