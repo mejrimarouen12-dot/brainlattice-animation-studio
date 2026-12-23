@@ -35,6 +35,24 @@ def test_topic_keywords_choose_relevant_3d_sets():
     assert "forest" in [scene["environment"] for scene in plan["scenes"]]
     assert any("layered_trees" in scene["assets"] for scene in plan["scenes"])
 
+def test_plant_water_does_not_turn_a_tree_story_into_an_ocean_scene():
+    plan = make_script_plan("How a Seed Becomes a Tree", SCRIPT)
+    environments = [scene["environment"] for scene in plan["scenes"]]
+    assert "forest" in environments
+    assert "ocean" not in environments
+
+def test_explicit_underwater_topic_selects_ocean_assets():
+    ocean_script = """
+    Explore the underwater ocean where colorful fish swim around coral reefs.
+    A dolphin moves through the sea while bubbles rise from the seabed.
+    Waves and tides shape the coast and marine animals find food in the reef.
+    Submarines travel deep below the surface to study sharks and whales.
+    """
+    # Repeat the facts without adding irrelevant topic words to satisfy the episode length.
+    ocean_script = (ocean_script + " ") * 8
+    plan = make_script_plan("Life Under the Ocean", ocean_script)
+    assert "ocean" in [scene["environment"] for scene in plan["scenes"]]
+
 def test_rejects_short_and_overlong_scripts():
     try:
         make_script_plan("Too short", "Pip sees a star.")
