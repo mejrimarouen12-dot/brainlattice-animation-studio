@@ -20,6 +20,8 @@ def test_script_submission_and_private_worker_routes_exist():
     assert "make_script_plan(payload.title,payload.script)" in MAIN
     assert "authorize_worker(request)" in MAIN
     assert "BRAINLATTICE_STORAGE_TOKEN" in MAIN
+    assert "lease_owner" in MAIN
+    assert "worker_id" in MAIN
 
 def test_legacy_paid_generation_code_has_been_removed():
     assert "AGNES_API_KEY" not in MAIN
@@ -50,6 +52,9 @@ def test_worker_notebook_does_not_use_paid_generators():
     assert "nvidia-smi" in code
     assert "/api/worker/claim" in code
     assert "prepare_upload" in code
+    assert "def progress(job_id, worker_id" in code
+    assert '"worker_id": worker_id' in code
+    assert 'job.get("lease_owner"' in code
     assert "files.download" not in code
     assert "AGNES_API_KEY" not in code
     assert "higgsfield" not in code.lower()
