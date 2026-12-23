@@ -31,9 +31,17 @@ BLEND_PATH = OUT / "pip_script_episode.blend"
 
 
 def attach(obj, parent):
-    world = obj.matrix_world.copy()
+    # Keep the primitive's authored local transform. Reading matrix_world
+    # immediately after setting scale can return a stale identity matrix in
+    # background Blender; reassigning it silently resets every orb to unit size.
+    location = obj.location.copy()
+    rotation = obj.rotation_euler.copy()
+    scale = obj.scale.copy()
     obj.parent = parent
-    obj.matrix_world = world
+    obj.matrix_parent_inverse.identity()
+    obj.location = location
+    obj.rotation_euler = rotation
+    obj.scale = scale
     return obj
 
 
