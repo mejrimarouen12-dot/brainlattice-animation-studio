@@ -154,34 +154,58 @@ def build_ocean(group, m):
 
 
 def build_forest(group, m):
-    for i in range(6):
-        x = -2.0 + i * 1.25
-        z = 2.3 + (i % 2) * .55
-        spike("Forest | tall tree trunk", (x, 4.2, z), .36, .12, 3.5, m["brown"], group, 10)
-        orb("Forest | rounded canopy", (x, 4.05, z + 2.05), (1.0, .62, 1.05), m["green"] if i % 2 else m["leaf"], group)
-        orb("Forest | sunlit canopy", (x + .27, 3.78, z + 2.25), (.54, .36, .56), m["leaf"], group)
+    # Distinct tree silhouettes: visible tapered trunks, branching limbs and compact layered crowns.
     for i in range(5):
-        x = -1.8 + i * .95
-        mushroom = orb("Forest | bright mushroom cap", (x, 2.9, 1.0), (.28, .25, .15), m["pink"], group)
-        orb("Forest | mushroom stem", (x, 2.94, .77), (.10, .10, .27), m["cream"], group)
-    for i in range(12):
-        leaf = orb("Forest | floating leaf", (-2 + (i * .61) % 5.2, 2.8, 2.8 + (i % 4) * .75), (.12, .045, .24), m["leaf"], group, 16, 10)
-        rig.key(leaf, 241, rotation=(0, 0, -.3))
-        rig.key(leaf, 480, rotation=(0, 0, .8))
+        x = -2.15 + i * 1.30
+        z = 4.55 + (i % 2) * .25
+        spike("Forest | sculpted tree trunk", (x, 4.4, z), .25, .075, 5.7, m["brown"], group, 16)
+        line("Forest | left tree branch",
+             [(x,4.22,4.5),(x-.30,4.18,5.05),(x-.57,4.12,5.48)],
+             .075, m["brown"], group)
+        line("Forest | right tree branch",
+             [(x,4.25,4.7),(x+.28,4.18,5.18),(x+.53,4.12,5.50)],
+             .07, m["brown"], group)
+        crown_mat = m["green"] if i % 2 else m["leaf"]
+        orb("Forest | central leafy crown", (x, 4.1, 6.85), (.62,.46,.78), crown_mat, group)
+        orb("Forest | left crown lobe", (x-.40,4.16,6.55), (.48,.40,.55), m["leaf"], group)
+        orb("Forest | right crown lobe", (x+.40,4.16,6.58), (.48,.40,.58), m["green"], group)
+        orb("Forest | upper crown highlight", (x+.08,3.93,7.20), (.39,.34,.43), m["leaf"], group)
+        for j in range(3):
+            leaf = orb("Forest | detailed leaf cluster",
+                       (x-.36+j*.34,3.72,6.25+(j%2)*.35),
+                       (.16,.055,.27), m["leaf"], group, 20, 12)
+            rig.key(leaf, 241, rotation=(0,0,-.22))
+            rig.key(leaf, 480, rotation=(0,0,.28))
+    # Forest-floor plants are staggered in depth rather than forming a flat row.
+    for x, y, z in [(-1.7,3.1,.75),(.35,4.2,.72),(1.9,2.7,.82)]:
+        orb("Forest | woodland shrub", (x,y,z), (.48,.30,.34), m["green"], group)
+        for side in (-1,1):
+            spike("Forest | grass blade", (x+side*.22,y-.08,z+.25), .10, .012, .58, m["leaf"], group, 8)
+    for i in range(10):
+        leaf = orb("Forest | floating leaf", (-2.0 + (i*.53)%4.8, 2.55, 3.2 + (i%4)*.80),
+                   (.105,.035,.22), m["leaf"], group, 16, 10)
+        rig.key(leaf, 241, rotation=(0,0,-.3))
+        rig.key(leaf, 480, rotation=(0,0,.8))
 
 
 def build_weather(group, m):
-    for i in range(4):
-        x = -1.5 + i * .95
-        orb("Weather | cloud bank", (x, 4.6, 5.4 + (i % 2) * .5), (1.02, .55, .68), m["cloud"], group)
-    orb("Weather | golden sun", (3.3, 5.0, 6.6), (.72, .32, .72), m["yellow"], group)
-    for i in range(18):
-        x = -1.6 + (i % 6) * .72
-        z = 1.0 + (i // 6) * .9
-        drop = orb("Weather | falling raindrop", (x, 3.0, z), (.045, .055, .24), m["cyan"], group, 16, 10)
-        rig.key(drop, 241, location=(x, 3.0, z))
-        rig.key(drop, 480, location=(x - .15, 3.0, z - .65))
-    line("Weather | distant lightning", [(.8, 3.5, 5.2),(.55,3.5,4.4),(.92,3.5,4.0),(.5,3.5,3.0)], .075, m["yellow"], group)
+    # Three separated cloud puffs read as clouds, not one oversized white blob.
+    centers = [(-1.35,4.8,6.0),(.45,4.9,6.45),(2.05,4.75,5.9)]
+    for index, (cx,cy,cz) in enumerate(centers):
+        orb("Weather | cloud core", (cx,cy,cz), (.56,.38,.46), m["cloud"], group)
+        orb("Weather | cloud left puff", (cx-.43,cy,cz-.10), (.39,.34,.35), m["cloud"], group)
+        orb("Weather | cloud right puff", (cx+.42,cy,cz-.08), (.40,.33,.36), m["cloud"], group)
+        orb("Weather | cloud top puff", (cx+.04,cy-.04,cz+.32), (.38,.31,.35), m["white"], group)
+    orb("Weather | golden sun", (2.9,5.0,7.1), (.55,.25,.55), m["yellow"], group)
+    for i in range(20):
+        x = -1.85 + (i % 5) * .88
+        z = 1.25 + (i // 5) * .78
+        drop = orb("Weather | falling raindrop", (x,3.0,z), (.035,.04,.20), m["cyan"], group, 16, 10)
+        rig.key(drop, 241, location=(x,3.0,z))
+        rig.key(drop, 480, location=(x-.12,3.0,z-.72))
+    line("Weather | distant lightning",
+         [(.75,3.5,5.5),(.48,3.5,4.85),(.82,3.5,4.5),(.43,3.5,3.55)],
+         .055, m["yellow"], group)
 
 
 def build_volcano(group, m):
@@ -199,23 +223,36 @@ def build_volcano(group, m):
 
 
 def build_animal(group, m):
-    body = orb("Animal | friendly creature body", (1.3, 4.0, 2.35), (1.15, .58, .74), m["green"], group)
-    head = orb("Animal | friendly creature head", (2.25, 3.65, 2.8), (.58, .48, .55), m["yellow"], group)
-    orb("Animal | bright eye left", (2.45, 3.22, 2.93), (.09, .06, .12), m["black"], group, 16, 10)
-    orb("Animal | bright eye shine", (2.48, 3.16, 2.98), (.035, .025, .04), m["whiteGlow"], group, 12, 8)
-    for side in (-1, 1):
-        spike("Animal | soft ear", (2.05 + side * .42, 3.8, 3.28), .20, .03, .52, m["pink"], group, 24)
-        for leg_x in (0.65, 1.75):
-            leg = spike("Animal | moving foot", (leg_x, 4.0, 1.55), .17, .12, .56, m["yellow"], group, 16)
-            rig.key(leg, 241, rotation=(side * .1, 0, 0))
-            rig.key(leg, 480, rotation=(-side * .22, 0, 0))
-    tail = line("Animal | curved tail", [(0.35,4.2,2.4),(-.1,4.2,2.6),(-.35,4.2,2.95)], .12, m["yellow"], group)
-    rig.key(tail, 241, rotation=(0, 0, -.2))
-    rig.key(tail, 480, rotation=(0, 0, .25))
-    rig.key(body, 241, location=body.location.copy())
-    rig.key(body, 480, location=(1.55,4.0,2.5))
-    rig.key(head, 241, rotation=(0,0,-.12))
-    rig.key(head, 480, rotation=(0,0,.12))
+    # A clearly readable friendly owl with facial features, wings, feet and a woodland perch.
+    body = orb("Animal | owl rounded body", (1.0,4.3,3.55), (.72,.53,.96), m["purple"], group)
+    belly = orb("Animal | owl cream chest", (1.0,3.83,3.42), (.49,.20,.67), m["cream"], group)
+    head = orb("Animal | owl head", (1.0,4.02,4.72), (.68,.52,.62), m["purple"], group)
+    for side in (-1,1):
+        spike("Animal | owl feather tuft", (1.0+side*.43,4.05,5.18), .20,.025,.55,m["purple"],group,20)
+        orb("Animal | owl eye white", (1.0+side*.25,3.52,4.78), (.22,.12,.25), m["white"], group)
+        orb("Animal | owl pupil", (1.0+side*.25,3.405,4.77), (.105,.055,.14), m["black"], group,20,12)
+        orb("Animal | owl eye glint", (1.0+side*.22,3.36,4.84), (.045,.028,.05), m["whiteGlow"], group,12,8)
+    spike("Animal | owl beak", (1.0,3.48,4.40), .14,.015,.30,m["yellow"],group,20)
+    wings = []
+    for side in (-1,1):
+        wing = orb("Animal | owl wing", (1.0+side*.66,4.10,3.75), (.31,.24,.67), m["teal"], group)
+        wing.rotation_euler[1] = side*.28
+        wings.append(wing)
+        foot = orb("Animal | owl foot", (1.0+side*.28,4.0,2.62), (.16,.16,.18), m["yellow"], group,16,10)
+        line("Animal | owl toes", [(1.0+side*.28,3.82,2.62),(1.0+side*.28-.13,3.73,2.53),
+             (1.0+side*.28+.13,3.73,2.53)], .045, m["yellow"], group)
+    perch = line("Animal | woodland perch", [(-.15,4.75,2.62),(.45,4.75,2.54),(1.05,4.75,2.60),
+             (1.65,4.75,2.53),(2.15,4.75,2.60)], .13, m["brown"], group)
+    tail = spike("Animal | owl tail feathers", (1.0,4.48,2.78), .25,.02,.95,m["teal"],group,7)
+    for i, leaf_x in enumerate((-.65,2.45)):
+        spike("Animal | habitat fern", (leaf_x,4.0,2.4), .34,.02,1.5,m["green"],group,9)
+    for wing in wings:
+        rig.key(wing,241,rotation=(0,0,-.16))
+        rig.key(wing,480,rotation=(0,0,.20))
+    rig.key(body,241,location=body.location.copy())
+    rig.key(body,480,location=(1.05,4.3,3.68))
+    rig.key(head,241,rotation=(0,0,-.10))
+    rig.key(head,480,rotation=(0,0,.10))
 
 
 def build_science(group, m):
@@ -406,7 +443,7 @@ def build_scene():
     if test_cpu:
         scene.cycles.device = "CPU"
         scene.cycles.samples = 4
-        scene.render.resolution_percentage = 25
+        scene.render.resolution_percentage = 50
     else:
         prefs = bpy.context.preferences.addons["cycles"].preferences
         backend = None
