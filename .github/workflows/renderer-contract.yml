@@ -73,7 +73,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bl-script/frames"
           python - <<'PY'
           from pathlib import Path
-          import json
+          import json, os
           from app.script_pipeline import make_script_plan
           narration = """
           A tiny seed can become a giant tree, but how does it happen? First a seed rests in the soil.
@@ -85,9 +85,10 @@ jobs:
           In time, the tree produces new seeds. Wind, water and animals carry seeds to new places.
           A new plant may grow there, and the amazing cycle begins again. Pip discovers that forests are living communities.
           """
+          root = Path(os.environ["RUNNER_TEMP"]) / "bl-script"
           plan = make_script_plan("How Does a Seed Become a Tree?", narration)
-          Path("$RUNNER_TEMP/bl-script/script_plan.json").write_text(json.dumps(plan, indent=2), encoding="utf-8")
-          Path("$RUNNER_TEMP/bl-script/caption_timing.json").write_text(
+          (root / "script_plan.json").write_text(json.dumps(plan, indent=2), encoding="utf-8")
+          (root / "caption_timing.json").write_text(
               json.dumps([{"start": 0.2, "end": 4.5, "text": "GPU scene contract test"}]), encoding="utf-8")
           print(plan["word_count"], [scene["environment"] for scene in plan["scenes"]])
           PY
