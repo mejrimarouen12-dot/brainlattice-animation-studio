@@ -62,3 +62,10 @@ def test_worker_notebook_does_not_use_paid_generators():
     assert "AGNES_API_KEY" not in code
     assert "higgsfield" not in code.lower()
     assert "runway" not in code.lower()
+
+def test_generic_audio_and_free_library_size_contract():
+    assembler = (ROOT / "render_engine/assemble_episode.py").read_text(encoding="utf-8")
+    assert "discovery_chime.wav" in assembler
+    assert "eruption_rumble.wav" not in assembler
+    assert '"-maxrate", "4M", "-bufsize", "8M"' in assembler
+    assert '"-preset", "medium", "-crf", "22"' in assembler
