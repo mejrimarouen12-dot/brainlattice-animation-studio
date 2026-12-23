@@ -85,6 +85,24 @@ def remap_beat_animation(obj, start, end):
         curve.update()
     rig.set_smooth_keys(obj)
 
+def animate_visibility(obj, start, end):
+    """Use stepped render-visibility keys to isolate each scene's 3D assets."""
+    obj.hide_render = True
+    obj.keyframe_insert(data_path="hide_render", frame=1)
+    if start > 1:
+        obj.keyframe_insert(data_path="hide_render", frame=start - 1)
+    obj.hide_render = False
+    obj.keyframe_insert(data_path="hide_render", frame=start)
+    obj.keyframe_insert(data_path="hide_render", frame=end)
+    if end < TOTAL_FRAMES:
+        obj.hide_render = True
+        obj.keyframe_insert(data_path="hide_render", frame=end + 1)
+    if obj.animation_data and obj.animation_data.action:
+        for curve in obj.animation_data.action.fcurves:
+            if curve.data_path == "hide_render":
+                for point in curve.keyframe_points:
+                    point.interpolation = "CONSTANT"
+
 
 def palette():
     return {
@@ -530,6 +548,7 @@ def build_scene():
 
     # Each beat gets its own animated environment group and visible set props.
     groups = []
+    group_objects = []
     for index, beat in enumerate(plan["scenes"]):
         environment = beat.get("environment", "science")
         builder = BUILDERS.get(environment, build_science)
@@ -550,10 +569,12 @@ def build_scene():
             )
         for obj in beat_objects:
             remap_beat_animation(obj, start, end)
+            animate_visibility(obj, start, end)
         group.location = (-3.2, -2.0, 0.0)
         group.scale = (0.70, 0.70, 0.70)
         animate_scale(group, start, end)
         groups.append(group)
+        group_objects.append(beat_objects)
 
     timing_path = OUT / "caption_timing.json"
     if not timing_path.is_file():
@@ -608,25 +629,29 @@ def build_scene():
         cam.keyframe_insert(data_path="rotation_euler", frame=frame)
     rig.set_smooth_keys(cam)
 
-    # Regression gate: exactly one 3D environment group must be active at every story midpoint.
+    # Regression gate: exactly one set of renderable 3D props is active at every story midpoint.
     for expected_index, group in enumerate(groups):
         beat = plan["scenes"][expected_index]
         midpoint = int(((float(beat["start"]) + float(beat["end"])) / 2) * FPS) + 1
         scene.frame_set(midpoint)
         bpy.context.view_layer.update()
-        depsgraph = bpy.context.evaluated_depsgraph_get()
         active_groups = []
-        for candidate_index, candidate in enumerate(groups):
-            evaluated = candidate.evaluated_get(depsgraph)
-            scale_values = tuple(float(value) for value in evaluated.scale)
-            if max(abs(value) for value in scale_values) > .05:
+        for candidate_index, objects in enumerate(group_objects):
+            visible_objects = [obj for obj in objects if not obj.hide_render]
+            if visible_objects:
                 active_groups.append(candidate_index + 1)
         if active_groups != [expected_index + 1]:
             raise RuntimeError(
-                f"3D environment overlap at frame {midpoint}: active groups {active_groups}; "
+                f"3D environment overlap at frame {midpoint}: visible groups {active_groups}; "
                 f"expected only scene {expected_index + 1}."
             )
-        print("SCENE_GROUP_VISIBILITY", midpoint, active_groups)
+        expected_objects = group_objects[expected_index]
+        hidden_expected = [obj.name for obj in expected_objects if obj.hide_render]
+        if hidden_expected:
+            raise RuntimeError(
+                f"Scene {expected_index + 1} has props hidden at its midpoint: {hidden_expected[:8]}"
+            )
+        print("SCENE_GROUP_VISIBILITY", midpoint, active_groups, "visible_objects", len(expected_objects))
 
     for frame in (1, 120, 360, 600, 840, 1080, 1320, 1560, 1680):
         scene.frame_set(frame)
