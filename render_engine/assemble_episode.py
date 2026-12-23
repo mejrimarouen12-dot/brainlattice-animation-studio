@@ -212,7 +212,7 @@ def assemble(frames: Path, output: Path, work: Path) -> dict:
     try:
         run(common + [
             "-c:v", "h264_nvenc", "-preset", "p5", "-tune", "hq",
-            "-rc", "vbr", "-cq", "19", "-b:v", "0"
+            "-rc", "vbr", "-cq", "19", "-b:v", "0", "-maxrate", "4M", "-bufsize", "8M"
         ] + audio_and_container)
         video_encoder = "h264_nvenc"
     except subprocess.CalledProcessError:
