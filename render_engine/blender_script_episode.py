@@ -635,7 +635,7 @@ def build_scene():
             raise RuntimeError(
                 f"Scene {expected_index + 1} has props hidden at its midpoint: {hidden_expected[:8]}"
             )
-        print("SCENE_GROUP_VISIBILITY", midpoint, active_groups, "visible_objects", [obj.name for obj in expected_objects if not obj.hide_render])
+        print("SCENE_GROUP_VISIBILITY", midpoint, active_groups, "visible_objects", [(obj.name, tuple(round(float(v),4) for v in obj.scale), tuple(round(float(v),3) for v in obj.dimensions)) for obj in expected_objects if not obj.hide_render])
 
     for frame in (1, 120, 360, 600, 840, 1080, 1320, 1560, 1680):
         scene.frame_set(frame)
