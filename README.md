@@ -1,42 +1,57 @@
-# BrainLattice Animation Studio v0.3
+# BrainLattice Script-to-3D Studio
 
-A self-hosted prototype for the first BrainLattice episode, designed to produce a 70-second vertical MP4.
+BrainLattice turns a short English narration into a **70-second vertical animated 3D episode** starring Pip, a repeatable orange fox explorer with expressive eyes, brown aviator goggles and a teal backpack.
 
-## Production stages
-1. Generate seven 10-second scenes with `agnes-video-2.5-flash`.
-2. Poll the asynchronous task endpoint and retry transient API errors with backoff.
-3. Normalize and join footage to 1080x1920 / 24fps.
-4. Generate English narration using Edge TTS; fit the narration track to the finished picture duration.
-5. Burn timed captions and add a quiet, procedurally synthesized ambient bed.
-6. Validate duration, dimensions, codecs, audio presence, subtitle file and final file size before enabling download.
+## Current production flow
 
-## Important truth about quality and cost
-- Video generation is performed by the external Agnes service, not by a locally owned model.
-- The Flash model is 720P. A 1080x1920 export requires cropping/upscaling; it is not native 1080p source quality.
-- Pip continuity is prompt-guided, not guaranteed. A human must review the MP4 before publishing.
-- The generated ambient bed is a simple synthesized sound bed, not a professional score.
-- Agnes availability, queueing, free promotion, quotas and terms can change. Confirm them in your Agnes account before starting a production job.
-- No automatic publishing is included.
-- Current job metadata is in process memory and generated files are on local disk. This is not yet a durable multi-user production service; use a persistent disk and a single instance.
+1. Submit a title and 115–200-word English narration at `/api/script-jobs` from the private website.
+2. `app/script_pipeline.py` preserves the supplied narration, splits it into seven timed beats, and selects a reusable procedural 3D environment for each beat (space, ocean, forest, weather, volcano, animal habitat or general science).
+3. A user-started free Google Colab GPU worker claims the durable private job, generates Edge TTS narration and WebVTT-derived captions, and uses the exact speech intervals for Pip's mouth animation.
+4. `render_engine/blender_script_episode.py` builds seven animated Blender/Cycles sets, camera moves and a shared articulated Pip character. It renders 1,680 frames at 1080×1920 / 24 fps.
+5. `render_engine/assemble_episode.py` combines the animation with English voice, speech-timed burned-in captions and a procedural ambient bed. FFprobe validates dimensions, duration, codecs, audio and subtitle outputs.
+6. The validated MP4 uploads through the private Supabase Edge Function into the private episode library. The website then offers playback and download.
 
-## Secure deployment
-- The studio uses a mobile-friendly server-rendered sign-in page and an HTTP-only, Secure, SameSite session cookie.
-- Set `APP_USERNAME` and `APP_PASSWORD` only as private server environment variables. Never commit credentials or paste them into chat.
-- Set `AGNES_API_KEY` as a server-side secret in the host dashboard. Never paste the key into ChatGPT, frontend JavaScript, source code or a public repository.
-- Keep paid model fallback disabled. Do not deploy to a paid service without explicit approval.
-- Do not remove authentication: the generation endpoint must remain private.
+## Honest creative boundary
 
-## Local run
+- The narration is supplied by the user. The planner does not invent or rewrite educational facts.
+- The planner is deterministic and offline. It chooses from handcrafted procedural 3D templates; it is **not** unrestricted text-to-video or photorealistic scene synthesis.
+- Each beat has a topic-related animated 3D set. The 3D set pieces, Pip rig, articulated motion and camera are real Blender objects and animation, not a slideshow or Ken-Burns movement over still images.
+- Pip's face includes eyes, pupils, eye highlights, aviator goggles and a mouth. The mouth opens/closes over Edge TTS speech cue intervals; this is not phoneme-level lip-sync.
+- A GPU frame-preview gate runs before the full render. Technical validation is not a substitute for watching the finished MP4 for visual quality.
+
+## Free compute and limits
+
+- Production rendering uses a user-started Google Colab **free NVIDIA GPU** session. Free GPU assignment and session duration are not guaranteed.
+- No CPU production fallback exists. CI may use explicit low-resolution CPU mode for a smoke test only.
+- No Agnes, Runway, Higgsfield, paid generation API or paid compute fallback is used. The old provider-based volcano endpoint is permanently disabled.
+- The worker listens for up to four hours while the Colab session remains active. It is not an always-on GPU server and will not render while Colab is stopped.
+- The private starter bucket currently rejects MP4s above 50 MB rather than silently omitting the website upload.
+- Publishing to TikTok/YouTube is not automated.
+
+## One-time private setup
+
+Use the **separate BrainLattice Video Library** Supabase project. Do not use the MAROUS Supabase project.
+
+Create a random secret of at least 48 characters and configure the exact same value in:
+- Render preview environment as `BRAINLATTICE_STORAGE_TOKEN`
+- Supabase Edge Function Secrets for `brainlattice-video-storage` as `BRAINLATTICE_STORAGE_TOKEN`
+- Google Colab Secrets as `BRAINLATTICE_STORAGE_TOKEN`
+
+Also configure `SUPABASE_URL`, `APP_USERNAME`, `APP_PASSWORD`, and `APP_SESSION_SECRET` in the **preview Render service only**. Never commit credentials or paste them into chat. The browser uses the secure studio login. The Colab worker authenticates separately with the shared internal token.
+
+## Branch and deployment safety
+
+- Work branch: `feat/free-blender-pipeline`
+- Draft PR base: `preview/pip-studio-static`
+- This work is isolated from the production Render service, production branch and MAROUS.
+- Do not merge the draft PR or deploy to production until a complete GPU MP4 has been rendered, saved in the private website library, played end-to-end, and visually reviewed.
+
+## Local tests
+
 ```bash
-docker build -t brainlattice-studio .
-docker run --rm -p 8000:8000 -e AGNES_API_KEY="$AGNES_API_KEY" -e APP_USERNAME="$APP_USERNAME" -e APP_PASSWORD="$APP_PASSWORD" brainlattice-studio
+python -m pip install -r requirements.txt pytest
+python -m pytest -q
+python -m py_compile app/main.py app/storage.py app/script_pipeline.py render_engine/*.py
 ```
-Open `http://localhost:8000`.
 
-## Endpoints
-- `GET /login` and `POST /login`
-- `GET /logout`
-- `GET /api/health`
-- `POST /api/projects/volcano`
-- `GET /api/jobs/{job_id}`
-- `GET /api/jobs/{job_id}/download` (available only after validation)
+CI checks Python/notebook contracts and builds/renders seven low-resolution frames from a generated tree-science script. This is a scene smoke test, not the final full-resolution episode.
