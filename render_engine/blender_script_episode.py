@@ -208,12 +208,11 @@ def build_ocean(group, m):
         rig.key(bubble,241,location=(x,2.72,z))
         rig.key(bubble,480,location=(x+.08,2.72,z+.42))
 
-def build_forest(group, m):
+def build_forest(group, m, stage=0):
     # Seven distinct forest story stages: seed, rain, roots, sprout, leaves,
     # mature tree and wildlife. Each is real geometry with its own animation.
     # The fox stays in the foreground while the upper half tells the beat.
-    stage = int(os.environ.get("BL_SCENE_INDEX", "0"))
-    stage = max(0, min(6, stage))
+    stage = max(0, min(6, int(stage)))
     soil = rig.material("Forest | rich layered earth", (.16,.075,.035), .94)
     soil_top = rig.material("Forest | soft moss ground", (.12,.28,.075), .9)
     bark = m["brown"]
@@ -537,8 +536,7 @@ def build_scene():
         end = min(TOTAL_FRAMES, int(float(beat["end"]) * FPS))
         objects_before = set(bpy.data.objects)
         if environment == "forest":
-            os.environ["BL_SCENE_INDEX"] = str(index)
-            builder(group, m)
+            builder(group, m, index)
         else:
             builder(group, m)
         beat_objects = set(bpy.data.objects) - objects_before
