@@ -131,27 +131,47 @@ def build_space(group, m):
 
 
 def build_ocean(group, m):
-    for i in range(5):
-        x = -1.0 + i * .95
-        orb("Ocean | rolling blue water swell", (x, 3.4, 1.05 + (i % 2) * .16), (1.0, .5, .58), m["blue"] if i % 2 else m["cyan"], group)
-    for i in range(4):
-        x = -1.1 + i * 1.45
-        body = orb("Ocean | swimming fish body", (x, 3.0, 3.1 + (i % 2) * 1.2), (.48, .24, .24), m["yellow"] if i % 2 else m["pink"], group)
-        tail = spike("Ocean | fish tail", (x - .52, 3.0, 3.1 + (i % 2) * 1.2), .27, .03, .55, m["yellow"], group, 3)
-        tail.rotation_euler[1] = math.pi / 2
-        rig.key(body, 241, location=(x, 3.0, 3.1 + (i % 2) * 1.2))
-        rig.key(body, 480, location=(x + .65, 3.0, 3.4 + (i % 2) * .8))
-        rig.key(tail, 241, rotation=(0, 0, -.25))
-        rig.key(tail, 480, rotation=(0, 0, .25))
-    for i in range(5):
-        x = -1.7 + i * .72
-        coral = spike("Ocean | branching coral", (x, 4.4, 1.35), .26, .02, 1.65 + (i % 2) * .8, m["pink"] if i % 2 else m["cyan"], group, 7)
-        coral.rotation_euler[1] = (i - 2) * .12
-    for i in range(9):
-        bubble = orb("Ocean | rising bubble", (-1.3 + (i % 3) * 1.1, 2.5, 2.3 + i * .34), (.10, .10, .10), m["whiteGlow"], group, 16, 10)
-        rig.key(bubble, 241, location=bubble.location.copy())
-        rig.key(bubble, 480, location=(bubble.location.x + .12, bubble.location.y, bubble.location.z + 1.7))
-
+    # Dark turquoise water shelf and readable schools of animated fish.
+    orb("Ocean | deep water shelf",(0.2,4.15,1.0),(3.45,.62,.28),m["blue"],group,48,20)
+    for wave_index in range(4):
+        y=3.60+wave_index*.30
+        points=[]
+        for step in range(40):
+            x=-3.0+step*(6.0/39)
+            z=1.25+math.sin(step*.45+wave_index*.7)*.075
+            points.append((x,y,z))
+        line("Ocean | moving surface ripple",points,.025,m["cyan"],group)
+    for index,(x,z,color) in enumerate([(-1.55,3.0,m["yellow"]),(.15,4.0,m["pink"]),(1.65,3.35,m["cyan"])]):
+        body=orb("Ocean | fish streamlined body",(x,3.25,z),(.62,.22,.27),color,group,32,20)
+        tail=spike("Ocean | fish tail fin",(x-.70,3.25,z),.30,.015,.58,color,group,3)
+        tail.rotation_euler[1]=math.pi/2
+        dorsal=spike("Ocean | dorsal fin",(x,3.28,z+.26),.16,.015,.42,m["yellow"] if index%2 else m["pink"],group,3)
+        dorsal.rotation_euler[0]=math.radians(90)
+        orb("Ocean | fish eye",(x+.34,3.00,z+.055),(.075,.055,.085),m["white"],group,16,10)
+        orb("Ocean | fish pupil",(x+.36,2.948,z+.055),(.036,.025,.045),m["black"],group,12,8)
+        rig.key(body,241,location=(x,3.25,z))
+        rig.key(body,480,location=(x+.55,3.25,z+.18))
+        rig.key(tail,241,rotation=(0,0,-.18))
+        rig.key(tail,480,rotation=(0,0,.22))
+    # Coral stalks and branches make the underwater setting immediately identifiable.
+    for index,x in enumerate((-2.2,-.85,1.0,2.25)):
+        base_z=1.32
+        coral_mat=m["pink"] if index%2 else m["yellow"]
+        line("Ocean | branching coral trunk",
+             [(x,4.22,base_z),(x+.04,4.18,1.9),(x-.10,4.15,2.35)],
+             .085,coral_mat,group)
+        line("Ocean | coral left branch",
+             [(x+.01,4.18,1.85),(x-.28,4.15,2.12),(x-.42,4.12,2.45)],
+             .06,coral_mat,group)
+        line("Ocean | coral right branch",
+             [(x-.02,4.18,1.92),(x+.27,4.15,2.18),(x+.42,4.12,2.43)],
+             .06,coral_mat,group)
+    for index in range(8):
+        x=-1.8+(index%4)*1.05
+        z=2.2+(index//4)*.72
+        bubble=orb("Ocean | small air bubble",(x,2.72,z),(.035,.035,.035),m["whiteGlow"],group,12,8)
+        rig.key(bubble,241,location=(x,2.72,z))
+        rig.key(bubble,480,location=(x+.08,2.72,z+.42))
 
 def build_forest(group, m):
     # Three visible trunk-and-crown silhouettes with enough negative space to read as trees.
@@ -233,30 +253,38 @@ def build_volcano(group, m):
 
 
 def build_animal(group, m):
-    # Friendly owl: facial details are placed clearly in front of the head toward camera (-Y).
+    # Friendly owl with duplicate front/back facial details so its expression stays readable in portrait shots.
     body=orb("Animal | owl rounded body",(1.0,4.35,3.45),(.70,.52,.88),m["purple"],group)
     orb("Animal | owl cream breast",(1.0,3.89,3.40),(.48,.18,.61),m["cream"],group)
     head=orb("Animal | owl head",(1.0,4.02,4.62),(.64,.49,.58),m["purple"],group)
     for side in (-1,1):
         spike("Animal | feather ear tuft",(1.0+side*.39,4.05,5.02),
               .19,.02,.52,m["purple"],group,20)
-        orb("Animal | large owl eye surround",(1.0+side*.245,3.55,4.70),
-            (.245,.14,.275),m["cream"],group)
-        orb("Animal | owl eye white",(1.0+side*.245,3.405,4.70),
-            (.175,.075,.19),m["white"],group)
-        orb("Animal | owl pupil",(1.0+side*.245,3.315,4.69),
-            (.087,.052,.12),m["black"],group,20,12)
-        orb("Animal | bright eye catchlight",(1.0+side*.215,3.270,4.755),
-            (.039,.025,.045),m["whiteGlow"],group,12,8)
-    spike("Animal | visible golden beak",(1.0,3.30,4.30),
-          .14,.012,.26,m["yellow"],group,24)
+        face_plane=4.02+side*.60
+        surround_y=4.02+side*.49
+        white_y=4.02+side*.64
+        pupil_y=4.02+side*.75
+        glint_y=4.02+side*.80
+        for eye_side in (-1,1):
+            eye_x=1.0+eye_side*.245
+            orb("Animal | owl eye surround",(eye_x,surround_y,4.70),
+                (.245,.10,.275),m["cream"],group)
+            orb("Animal | owl eye white",(eye_x,white_y,4.70),
+                (.19,.085,.205),m["white"],group)
+            orb("Animal | owl pupil",(eye_x,pupil_y,4.69),
+                (.105,.06,.14),m["black"],group,20,12)
+            orb("Animal | owl eye catchlight",(eye_x-.035,glint_y,4.76),
+                (.045,.028,.05),m["whiteGlow"],group,12,8)
+        beak=spike("Animal | owl golden beak",(1.0,4.02+side*.72,4.30),
+                   .13,.012,.25,m["yellow"],group,24)
+        beak.rotation_euler[0]=math.radians(90*side)
     wings=[]
     for side in (-1,1):
         wing=orb("Animal | owl wing",(1.0+side*.66,4.18,3.70),
                  (.28,.22,.62),m["teal"],group)
         wing.rotation_euler[1]=side*.25
         wings.append(wing)
-        orb("Animal | feather pattern",(1.0+side*.66,3.96,3.58),
+        orb("Animal | wing feather",(1.0+side*.66,3.96,3.58),
             (.12,.07,.35),m["cyan"],group,16,10)
         for toe in range(3):
             line("Animal | owl toe",
