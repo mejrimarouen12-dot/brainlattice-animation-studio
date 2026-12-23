@@ -49,7 +49,7 @@ def test_explicit_underwater_topic_selects_ocean_assets():
     Submarines travel deep below the surface to study sharks and whales.
     """
     # Repeat the facts without adding irrelevant topic words to satisfy the episode length.
-    ocean_script = (ocean_script + " ") * 8
+    ocean_script = (ocean_script + " ") * 3
     plan = make_script_plan("Life Under the Ocean", ocean_script)
     assert "ocean" in [scene["environment"] for scene in plan["scenes"]]
 
