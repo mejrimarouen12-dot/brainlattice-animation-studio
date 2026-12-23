@@ -27,7 +27,7 @@ ENVIRONMENTS: dict[str, dict[str, Any]] = {
         "action": "Pip points toward a rotating planet while a small rocket sweeps across the scene.",
     },
     "ocean": {
-        "terms": {"ocean", "sea", "underwater", "water", "coral", "fish", "whale", "shark", "dolphin", "reef", "wave", "deep", "submarine"},
+        "terms": {"ocean", "sea", "underwater", "undersea", "marine", "seabed", "tide", "coral", "fish", "whale", "shark", "dolphin", "reef", "wave", "deep", "submarine"},
         "assets": ["underwater_rocks", "fish", "coral", "rising_bubbles"],
         "action": "Pip explores an underwater world as fish swim past coral and bubbles rise.",
     },
