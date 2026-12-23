@@ -36,7 +36,8 @@ def test_script_planner_enforces_runtime_contract():
 def test_blender_script_creates_animated_topic_specific_sets():
     assert "BUILDERS =" in BLENDER
     assert "remap_beat_animation(obj, start, end)" in BLENDER
-    assert "group.location = (-1.35, -2.0, 0.0)" in BLENDER
+    assert "group.location = (-3.2, -2.0, 0.0)" in BLENDER
+    assert "group.scale = (0.70, 0.70, 0.70)" in BLENDER
     assert "rig.build_pip(" in BLENDER
     assert "scene.cycles.device = \"GPU\"" in BLENDER
     assert "No supported NVIDIA GPU" in BLENDER
