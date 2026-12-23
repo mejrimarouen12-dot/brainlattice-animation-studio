@@ -497,6 +497,37 @@ def build_scene():
     floor.name = "Story stage | continuous ground"
     floor.data.materials.append(floor_mat)
 
+    # A lit-looking vertical cyclorama replaces the empty black horizon and
+    # gives every topic scene a consistent cinematic story-world backdrop.
+    backdrop_mat = bpy.data.materials.new("Story stage | blue-hour gradient cyclorama")
+    backdrop_mat.use_nodes = True
+    nodes = backdrop_mat.node_tree.nodes
+    links = backdrop_mat.node_tree.links
+    nodes.clear()
+    tex = nodes.new("ShaderNodeTexCoord")
+    sep = nodes.new("ShaderNodeSeparateXYZ")
+    ramp = nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.0
+    ramp.color_ramp.elements[0].color = (.008, .025, .055, 1)
+    ramp.color_ramp.elements[1].position = 1.0
+    ramp.color_ramp.elements[1].color = (.10, .30, .42, 1)
+    mid = ramp.color_ramp.elements.new(.48)
+    mid.color = (.025, .105, .19, 1)
+    upper = ramp.color_ramp.elements.new(.82)
+    upper.color = (.10, .20, .29, 1)
+    emission = nodes.new("ShaderNodeEmission")
+    emission.inputs["Strength"].default_value = .8
+    output = nodes.new("ShaderNodeOutputMaterial")
+    links.new(tex.outputs["Generated"], sep.inputs["Vector"])
+    links.new(sep.outputs["Y"], ramp.inputs["Fac"])
+    links.new(ramp.outputs["Color"], emission.inputs["Color"])
+    links.new(emission.outputs["Emission"], output.inputs["Surface"])
+    bpy.ops.mesh.primitive_plane_add(size=80, location=(0, 8.0, 4.2),
+                                     rotation=(math.radians(90), 0, 0))
+    backdrop = bpy.context.object
+    backdrop.name = "Story stage | blue-hour gradient backdrop"
+    backdrop.data.materials.append(backdrop_mat)
+
     # Each beat gets its own animated environment group and visible set props.
     groups = []
     for index, beat in enumerate(plan["scenes"]):
