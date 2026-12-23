@@ -174,6 +174,102 @@ def build_ocean(group, m):
         rig.key(bubble,480,location=(x+.08,2.72,z+.42))
 
 def build_forest(group, m):
+    # Seven distinct forest story stages: seed, rain, roots, sprout, leaves,
+    # mature tree and wildlife. Each is real geometry with its own animation.
+    # The fox stays in the foreground while the upper half tells the beat.
+    stage = int(os.environ.get("BL_SCENE_INDEX", "0"))
+    stage = max(0, min(6, stage))
+    soil = rig.material("Forest | rich layered earth", (.16,.075,.035), .94)
+    soil_top = rig.material("Forest | soft moss ground", (.12,.28,.075), .9)
+    bark = m["brown"]
+    if stage == 0:  # A seed waits in dark soil.
+        orb("Seed | soil mound", (0,4.0,1.55), (2.9,.72,.60), soil, group, 48, 24)
+        orb("Seed | green moss top", (0,3.86,1.90), (2.8,.66,.20), soil_top, group, 48, 20)
+        seed = orb("Seed | warm golden seed", (-.1,3.05,2.18), (.40,.25,.56), m["yellow"], group)
+        seam = line("Seed | central seam", [(-.1,2.79,1.92),(-.08,2.78,2.18),(-.1,2.80,2.42)], .025, bark, group)
+        rig.key(seed,241,rotation=(0,0,-.12)); rig.key(seed,480,rotation=(0,0,.12))
+        for i in range(12):
+            pebble=orb("Seed | soil pebble",(-2.2+i*.4,3.0+(i%3)*.15,2.0),(.09,.07,.06),bark,group,12,8)
+            rig.key(pebble,241,location=pebble.location.copy()); rig.key(pebble,480,location=(pebble.location.x+.06,pebble.location.y,pebble.location.z+.04))
+    elif stage == 1:  # Rain wakes the seed.
+        orb("Rain | soft earth bed",(0,4.1,1.45),(3.1,.7,.48),soil,group,48,24)
+        orb("Rain | moss carpet",(0,3.95,1.78),(3.0,.68,.18),soil_top,group,48,20)
+        seed=orb("Rain | opening seed",(-.1,3.05,2.08),(.42,.24,.45),m["yellow"],group)
+        for i in range(18):
+            x=-2.2+(i%6)*.85; z=2.8+(i//6)*.52
+            drop=orb("Rain | falling water drop",(x,3.15,z),(.045,.045,.16),m["cyan"],group,12,8)
+            rig.key(drop,241,location=(x,3.15,z+.65)); rig.key(drop,480,location=(x-.15,3.15,z-.25))
+        for i in range(7):
+            ripple=line("Rain | water ripple",[(-.6+i*.2,2.95,1.98),(-.5+i*.2,2.94,2.01),(-.4+i*.2,2.95,1.98)],.018,m["whiteGlow"],group)
+            rig.key(ripple,241,scale=(.3,.3,.3)); rig.key(ripple,480,scale=(1.5,1.5,1.5))
+    elif stage == 2:  # Roots spread through a soil cutaway.
+        orb("Roots | soil cross section",(0,4.2,1.3),(3.2,.72,.62),soil,group,48,24)
+        orb("Roots | grassy surface",(0,3.95,1.72),(3.1,.66,.15),soil_top,group,48,20)
+        line("Roots | main taproot",[(-.05,3.0,2.2),(-.05,3.0,1.65),(-.12,3.0,1.2),(-.35,3.0,.88)],.11,m["cream"],group)
+        for i,side in enumerate((-1,1)):
+            line("Roots | branching root "+str(i),[(-.1,3.02,1.65),(.35*side,3.0,1.42),(.85*side,3.0,1.12),(1.25*side,3.0,.96)],.065,m["cream"],group)
+            for j in range(3):
+                x=side*(.38+j*.25)
+                line("Roots | fine rootlet "+str(i)+" "+str(j),[(x,3.01,1.35-j*.06),(x+side*.2,3.0,1.12-j*.06)],.022,m["yellow"],group)
+        for i in range(8):
+            nutrient=orb("Roots | glowing water mineral",( -1.8+(i%4)*1.15,2.8,.85+(i//4)*.45),(.055,.055,.055),m["cyan"],group,12,8)
+            rig.key(nutrient,241,location=nutrient.location.copy()); rig.key(nutrient,480,location=(nutrient.location.x+.25,2.8,nutrient.location.z+.38))
+    elif stage == 3:  # A green shoot breaks into sunlight.
+        orb("Sprout | soil mound",(0,4.1,1.45),(3.0,.7,.45),soil,group,48,24)
+        orb("Sprout | moss surface",(0,3.95,1.76),(2.95,.66,.15),soil_top,group,48,20)
+        line("Sprout | curved stem",[(-.1,3.2,1.8),(-.08,3.15,2.4),(.02,3.12,2.95),(.25,3.1,3.35)],.095,m["green"],group)
+        for side in (-1,1):
+            leaf=orb("Sprout | first bright leaf",(.25+side*.38,3.08,3.05),(.42,.10,.20),m["leaf"],group)
+            leaf.rotation_euler[1]=side*.42
+            rig.key(leaf,241,rotation=(0,side*.12,side*.18)); rig.key(leaf,480,rotation=(0,side*.42,side*.36))
+        sun=orb("Sprout | sunrise",(1.8,5.0,6.4),(.55,.25,.55),m["yellow"],group)
+        for i in range(7):
+            ray=line("Sprout | golden sun ray",[(1.8,4.9,6.4),(1.2+i*.2,4.6,4.5)],.025,m["yellow"],group)
+            rig.key(ray,241,scale=(.7,.7,.7)); rig.key(ray,480,scale=(1.15,1.15,1.15))
+    elif stage == 4:  # Leaves collect light and exchange gases.
+        for i in range(3):
+            x=-1.45+i*1.45
+            stem=line("Leaves | branching stem",[(x,4.4,2.0),(x,4.35,3.6),(x+.18,4.3,4.55)],.09,bark,group)
+            for side in (-1,1):
+                leaf=orb("Leaves | broad sunlit leaf",(x+side*.48,4.1,3.2+(.25 if side>0 else 0)),(.48,.10,.25),m["leaf"] if i%2 else m["green"],group)
+                leaf.rotation_euler[1]=side*.35
+                rig.key(leaf,241,rotation=(0,side*.15,0)); rig.key(leaf,480,rotation=(0,side*.55,.12))
+        sun=orb("Leaves | bright sunlight",(1.8,5.0,6.35),(.52,.24,.52),m["yellow"],group)
+        for i in range(14):
+            particle=orb("Leaves | photosynthesis particle",(-2.0+(i%7)*.65,2.85,2.4+(i//7)*.8),(.07,.07,.07),m["whiteGlow"],group,12,8)
+            rig.key(particle,241,location=particle.location.copy()); rig.key(particle,480,location=(particle.location.x+.2,particle.location.y,particle.location.z+.35))
+    elif stage == 5:  # A mature tree grows a crown and sturdy trunk.
+        for i,x in enumerate((-1.45,0,1.45)):
+            spike("Mature tree | textured trunk",(x,4.5,4.25),.22,.09,4.2,bark,group,24)
+            for side in (-1,1):
+                line("Mature tree | broad branch",[(x,4.25,3.8),(x+side*.35,4.15,4.5),(x+side*.62,4.05,5.0)],.085,bark,group)
+            for j in range(9):
+                angle=j*math.tau/9
+                pos=(x+math.cos(angle)*.42,4.05+math.sin(angle)*.12,6.15+math.sin(angle*2)*.2)
+                orb("Mature tree | detailed foliage cluster",pos,(.34,.30,.38),m["green"] if j%2 else m["leaf"],group,20,12)
+        for i in range(12):
+            leaf=orb("Mature tree | falling leaf",(-1.8+(i%6)*.7,2.8,3.3+(i//6)*1.0),(.07,.035,.12),m["leaf"],group,12,8)
+            rig.key(leaf,241,location=leaf.location.copy()); rig.key(leaf,480,location=(leaf.location.x+.35,leaf.location.y,leaf.location.z-.6))
+    else:  # Birds, flowers and insects complete a living forest.
+        for i,x in enumerate((-1.55,0,1.55)):
+            spike("Wildlife | tree trunk",(x,4.5,4.15),.19,.08,4.0,bark,group,20)
+            for j in range(7):
+                angle=j*math.tau/7
+                orb("Wildlife | leafy crown",(x+math.cos(angle)*.43,4.1,6.0+math.sin(angle)*.18),(.32,.28,.34),m["green"] if j%2 else m["leaf"],group,18,10)
+        for i in range(5):
+            x=-1.8+i*.85
+            orb("Wildlife | flower centre",(x,2.8,.58),(.13,.10,.13),m["yellow"],group,16,10)
+            for j in range(5):
+                a=j*math.tau/5
+                orb("Wildlife | flower petal",(x+math.cos(a)*.17,2.78,.60+math.sin(a)*.12),(.11,.07,.09),m["pink"],group,12,8)
+        for i in range(4):
+            x=-1.5+i*.9
+            butterfly=orb("Wildlife | bright butterfly",(x,2.9,3.7+(i%2)*.7),(.16,.07,.11),m["yellow"],group,16,10)
+            for side in (-1,1):
+                wing=orb("Wildlife | butterfly wing",(x+side*.18,2.92,3.8+(i%2)*.7),(.16,.05,.20),m["pink"],group,16,10)
+                rig.key(wing,241,rotation=(0,side*.3,-.15)); rig.key(wing,480,rotation=(0,side*.6,.15))
+            rig.key(butterfly,241,location=butterfly.location.copy()); rig.key(butterfly,480,location=(x+.25,2.9,4.1+(i%2)*.7))
+
     # Three visible trunk-and-crown silhouettes with enough negative space to read as trees.
     for i, x in enumerate((-1.55, 0.0, 1.55)):
         trunk_bottom = 2.15 + (i % 2) * .10
@@ -410,7 +506,11 @@ def build_scene():
         start = int(float(beat["start"]) * FPS) + 1
         end = min(TOTAL_FRAMES, int(float(beat["end"]) * FPS))
         objects_before = set(bpy.data.objects)
-        builder(group, m)
+        if environment == "forest":
+            os.environ["BL_SCENE_INDEX"] = str(index)
+            builder(group, m)
+        else:
+            builder(group, m)
         beat_objects = set(bpy.data.objects) - objects_before
         unparented = [obj.name for obj in beat_objects if obj.parent != group]
         if unparented:
