@@ -1,1 +1,92 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BrainLattice Animation Studio</title><style>:root{color-scheme:dark}body{margin:0;background:#0c1422;color:#f5f7fb;font:16px system-ui;display:grid;min-height:100vh;place-items:center}.card{width:min(92vw,560px);background:#18263b;padding:26px;border:1px solid #31445f;border-radius:20px;box-sizing:border-box}h1{margin:0 0 8px}.sub{color:#b9c6d8;line-height:1.5}button{width:100%;padding:16px;border:0;border-radius:12px;background:#ff9855;color:#1b1720;font-weight:800;font-size:17px}button:disabled{opacity:.45}progress{width:100%;height:14px;margin-top:20px}a{color:#8ee3ce;display:block;margin-top:18px}.small{font-size:13px;color:#aab8cb}.pill{display:inline-block;border:1px solid #3e5876;border-radius:99px;padding:5px 10px;font-size:12px;color:#aee7d9}.panel{margin-top:22px;padding:16px;border:1px solid #3e5876;border-radius:14px;background:#101d30}.panel h2{font-size:18px;margin:0 0 8px}.panel button{margin:8px 0;background:#8ee3ce}.package{white-space:pre-wrap;overflow-wrap:anywhere;color:#dce7f5;font-size:13px;line-height:1.55;margin-top:12px}</style><main class="card"><span class="pill">PRIVATE PRODUCTION STUDIO</span><h1>BrainLattice Studio</h1><p class="sub">Episode 001 · Why Do Volcanoes Erupt?</p><p class="sub">7 animated scenes · 70 seconds · English narration · timed captions · ambient audio · vertical MP4.</p><button id="go" disabled>Checking secure server…</button><progress id="bar" max="100" value="0"></progress><p id="status" class="sub">Checking production dependencies.</p><a id="download" hidden>Download validated MP4</a><section class="panel"><h2>YouTube episode package</h2><p class="small">Hook, retention beats, titles, description, chapters, thumbnail brief and review checklist. No publishing or external API calls.</p><button id="packageBtn" type="button">Build YouTube package</button><div id="packageOut" class="package" aria-live="polite"></div></section><p class="small">No auto-publishing. Agnes Flash generates 720P vertical footage (720×1280), then the studio upscales it to 1080×1920. Technical checks do not guarantee cinematic quality or character consistency; review the finished episode before publishing.</p></main><script>const go=document.querySelector('#go'),bar=document.querySelector('#bar'),status=document.querySelector('#status'),dl=document.querySelector('#download'),packageBtn=document.querySelector('#packageBtn'),packageOut=document.querySelector('#packageOut');async function check(){try{let r=await fetch('/api/health'),d=await r.json(),ready=d.agnes_key_configured&&d.ffmpeg&&d.ffprobe&&d.edge_tts;const missing=[];if(!d.agnes_key_configured)missing.push('AGNES_API_KEY');if(!d.ffmpeg)missing.push('FFmpeg');if(!d.ffprobe)missing.push('ffprobe');if(!d.edge_tts)missing.push('Edge TTS');status.textContent=ready?'All server dependencies are ready.':'Missing or unreadable on this Render service: '+missing.join(', ')+'.';go.textContent=ready?'Generate 70-second episode':'Production server not configured';go.disabled=!ready}catch(e){status.textContent='Cannot reach production server.';go.disabled=true}}packageBtn.onclick=async()=>{packageBtn.disabled=true;packageOut.textContent='Building editorial package…';try{const r=await fetch('/api/projects/volcano/youtube-package');const p=await r.json();if(!r.ok)throw Error(p.detail||'Could not build package');const lines=['EPISODE '+p.episode+' — '+p.topic,'','OPENING HOOK',p.hook,'','VIEWER PROMISE',p.promise,'','RETENTION BEATS',...p.retention_beats.map(x=>x.time+' | '+x.purpose+'\\n'+x.line+'\\nVisual: '+x.visual),'','TITLE OPTIONS',...p.titles.map((x,i)=>(i+1)+'. '+x),'','DESCRIPTION',p.description,'','CHAPTERS',...p.chapters.map(x=>x.time+' '+x.title),'','THUMBNAIL BRIEF',p.thumbnail_brief,'','PINNED COMMENT',p.pinned_comment,'','HASHTAGS',p.hashtags.join(' '),'','EDITORIAL CHECKS',...p.editorial_checks.map(x=>'• '+x),'',p.honesty_note];packageOut.textContent=lines.join('\\n')}catch(e){packageOut.textContent='Package unavailable: '+e.message}finally{packageBtn.disabled=false}};check();go.onclick=async()=>{go.disabled=true;dl.hidden=true;bar.value=0;try{let r=await fetch('/api/projects/volcano',{method:'POST'}),d=await r.json();if(!r.ok)throw Error(d.detail||'Could not start');let timer=setInterval(async()=>{try{let x=await fetch('/api/jobs/'+d.job_id),j=await x.json();bar.value=j.progress||0;status.textContent=j.message||j.status;if(j.status==='complete'){clearInterval(timer);dl.href=j.download_url;dl.hidden=false;dl.textContent='Download validated MP4 ('+j.duration+'s)';go.disabled=false}else if(j.status==='failed'){clearInterval(timer);status.textContent='Production stopped: '+j.message;go.disabled=false}}catch(e){clearInterval(timer);status.textContent='Lost connection while checking job.';go.disabled=false}},6000)}catch(e){status.textContent=e.message;go.disabled=false}};</script></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0c1422">
+<title>BrainLattice — Script to 3D Video</title>
+<style>
+:root{color-scheme:dark;--bg:#0c1422;--panel:#18263b;--line:#31445f;--muted:#aebdd0;--mint:#8ee3ce;--orange:#ff9855}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#172943 0,var(--bg) 58%);color:#f5f7fb;font:16px/1.5 system-ui;min-height:100vh;padding:22px 13px 50px}
+main{width:min(100%,820px);margin:auto}.brand{display:inline-flex;border:1px solid #3e5876;border-radius:99px;padding:5px 11px;color:var(--mint);font-size:12px;font-weight:800;letter-spacing:.1em}
+h1{font-size:clamp(27px,6vw,40px);line-height:1.1;margin:15px 0 8px}.intro{color:#c1cddd;max-width:680px;margin:0 0 22px}
+.panel{margin:15px 0;padding:18px;background:rgba(24,38,59,.96);border:1px solid var(--line);border-radius:18px;box-shadow:0 14px 45px #0002}
+h2{font-size:18px;margin:0 0 7px}.muted{color:var(--muted);font-size:13px}
+label{display:block;font-weight:700;margin:17px 0 7px;font-size:14px}
+input,textarea{width:100%;background:#0b1728;color:#f5f7fb;border:1px solid #49617d;border-radius:11px;padding:13px 14px;font:inherit;outline:none}
+input:focus,textarea:focus{border-color:var(--mint);box-shadow:0 0 0 2px #8ee3ce22}
+textarea{min-height:235px;resize:vertical;line-height:1.6}
+button{border:0;border-radius:11px;padding:13px 17px;background:var(--mint);color:#10202b;font-weight:850;font-size:15px;cursor:pointer}
+button:disabled{opacity:.48;cursor:not-allowed}.primary{width:100%;margin-top:14px;background:var(--orange);color:#1b1720;font-size:17px}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:center}.count{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+#statusLine{margin-top:11px;white-space:pre-wrap;color:#e3edf8;overflow-wrap:anywhere}.pill{display:inline-flex;border:1px solid #45627f;border-radius:99px;padding:3px 8px;font-size:11px;color:#aee7d9;margin:3px 4px 3px 0}
+#scenes{margin-top:12px;display:grid;gap:8px}.scene{display:flex;gap:10px;align-items:center;border:1px solid #304966;background:#0b1728;border-radius:10px;padding:10px}.scene b{min-width:23px;color:var(--orange)}
+progress{width:100%;height:13px;margin-top:12px;accent-color:var(--mint)}
+#player{display:block;width:100%;max-height:75vh;margin-top:15px;border-radius:13px;background:#02070e}#episodeList{display:grid;gap:10px;margin-top:12px}
+.episode{padding:12px;border:1px solid #304966;border-radius:11px;background:#0b1728}.episode-title{font-weight:750}.episode-meta{font-size:12px;color:var(--muted);margin:3px 0 10px}.episode-actions{display:flex;gap:16px;align-items:center}a{color:var(--mint);text-decoration:none}a:hover{text-decoration:underline}
+.notice{padding:11px 12px;border-left:3px solid var(--orange);background:#241e1a;color:#f1dac9;border-radius:8px;font-size:13px}
+.ok{color:var(--mint)}.err{color:#ffb1ad}.footer{color:#8fa2ba;font-size:12px;line-height:1.6;margin:18px 3px}
+</style>
+</head>
+<body>
+<main>
+<span class="brand">BRAINLATTICE · PRIVATE 3D STUDIO</span>
+<h1>Turn your script into a 3D story.</h1>
+<p class="intro">Write an English narration script. BrainLattice plans seven story beats, animates Pip in topic-matched 3D worlds, creates the voice and timed captions, and saves a validated vertical MP4 to your private library.</p>
+
+<section class="panel">
+<div class="row"><h2>1. Your episode</h2><span class="count">70 seconds · 9:16</span></div>
+<label for="title">Episode title</label>
+<input id="title" maxlength="140" placeholder="How Do Seeds Become Trees?">
+<label for="script">English narration script</label>
+<textarea id="script" maxlength="12000" placeholder="Paste your complete narration here. Aim for 115–200 words for this 70-second format. The narration is preserved and divided into seven animated beats."></textarea>
+<div class="row"><span id="wordCount" class="count">0 words · target 115–200</span><span id="charCount" class="count">0 / 12,000</span></div>
+<button id="create" class="primary" disabled>Create my 3D episode</button>
+<p id="submitStatus" class="muted" aria-live="polite"></p>
+<div id="scenes"></div>
+</section>
+
+<section class="panel">
+<h2>2. Free renderer connection</h2>
+<p id="serverStatus" class="muted">Checking the private job queue…</p>
+<p class="notice">The free GPU is a session you start in Google Colab. Open the worker notebook and run all cells on a free GPU; keep that session running while jobs are rendered. No paid API or credits are used. Google may not always assign a free GPU.</p>
+<p><a href="https://colab.research.google.com/github/mejrimarouen12-dot/brainlattice-animation-studio/blob/feat/free-blender-pipeline/colab/BrainLattice_Free_Blender_Render.ipynb" target="_blank" rel="noopener">Open the BrainLattice free Blender worker ↗</a></p>
+</section>
+
+<section class="panel">
+<h2>3. Production progress</h2>
+<p id="jobStatus" class="muted">No active render selected.</p>
+<progress id="progress" max="100" value="0"></progress>
+<div id="jobMessage" class="muted"></div>
+<video id="player" controls playsinline preload="metadata" hidden></video>
+<p id="jobLinks"></p>
+</section>
+
+<section class="panel">
+<h2>4. Finished episodes</h2>
+<p id="libraryStatus" class="muted">Loading private episode library…</p>
+<div id="episodeList"></div>
+</section>
+
+<p class="footer">Technical contract: 1080×1920 · 24 fps · H.264/AAC · 60+ seconds · English Edge TTS · timed burned-in captions. Pip is a reusable 3D character with animated body, head, limbs, tail, blinks and speech-driven mouth movement. Topic-specific sets are procedural 3D templates, not unrestricted photorealistic text-to-video. No automatic publishing. A complete MP4 must pass technical validation and be watched before release.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const scriptInput=$("script"),titleInput=$("title"),create=$("create");
+let activeJob=null,pollTimer=null;
+function countWords(text){return (text.trim().match(/[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/g)||[]).length}
+function updateCount(){const words=countWords(scriptInput.value);$("wordCount").textContent=words+" words · target 115–200";$("charCount").textContent=scriptInput.value.length+" / 12,000";create.disabled=words<115||words>200}
+scriptInput.addEventListener("input",updateCount);
+async function api(url,options={}){const r=await fetch(url,{cache:"no-store",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.detail||d.error||("HTTP "+r.status));return d}
+async function refreshHealth(){try{const d=await api("/api/health");const ready=d.persistent_storage_configured&&d.worker_token_configured;$("serverStatus").innerHTML=ready?'<span class="ok">Private job queue credentials are configured.</span> Start the Colab worker above to process scripts.':'<span class="err">Queue is not fully configured.</span> The preview server needs SUPABASE_URL and the shared BRAINLATTICE_STORAGE_TOKEN (48+ characters).';}catch(e){$("serverStatus").textContent="Studio service unavailable: "+e.message}}
+function showScenes(envs){const root=$("scenes");root.replaceChildren();if(!Array.isArray(envs))return;const labels=envs.map((name,i)=>{const row=document.createElement("div");row.className="scene";const n=document.createElement("b");n.textContent=String(i+1).padStart(2,"0");const t=document.createElement("span");t.textContent=name.charAt(0).toUpperCase()+name.slice(1)+" 3D environment";row.append(n,t);root.append(row);});}
+async function submitScript(){create.disabled=true;$("submitStatus").textContent="Checking your script and preparing seven scenes…";$("scenes").replaceChildren();$("jobLinks").textContent="";$("player").hidden=true;
+ try{const d=await api("/api/script-jobs",{method:"POST",body:JSON.stringify({title:titleInput.value,script:scriptInput.value})});activeJob=d.job_id;showScenes(d.environments);$("submitStatus").textContent="Queued: "+d.word_count+" words · "+d.scene_count+" scenes · "+d.duration_seconds+" seconds. The free Colab worker must be running to render it.";watchJob(activeJob);}catch(e){$("submitStatus").textContent=e.message;}finally{updateCount()}}
+async function watchJob(id){if(pollTimer)clearInterval(pollTimer);async function refresh(){try{const j=await api("/api/script-jobs/"+encodeURIComponent(id));$("jobStatus").textContent=j.title+" · "+j.status+" · "+(j.progress||0)+"%";$("progress").value=j.progress||0;$("jobMessage").textContent=j.message||j.error||"";
+ if(j.status==="complete"){clearInterval(pollTimer);pollTimer=null;$("player").src=j.stream_url;$("player").hidden=false;$("player").load();$("jobLinks").innerHTML='<a href="'+j.download_url+'">Download validated MP4</a>';await refreshEpisodes();}
+ else if(j.status==="failed"){clearInterval(pollTimer);pollTimer=null;$("jobMessage").textContent="Render stopped: "+(j.error||j.message||"Unknown error");}
+ }catch(e){$("jobMessage").textContent="Could not refresh job: "+e.message}}
+ await refresh();if(pollTimer===null&&activeJob===id)pollTimer=setInterval(refresh,7000)}
+async function refreshEpisodes(){try{const d=await api("/api/episodes");const items=d.episodes||[];$("libraryStatus").textContent=items.length?items.length+" validated episode(s) in your private library.":"No finished episodes yet.";$("episodeList").replaceChildren();for(const ep of items){const row=document.createElement("div");row.className="episode";const title=document.createElement("div");title.className="episode-title";title.textContent=ep.title||"BrainLattice episode";const meta=document.createElement("div");meta.className="episode-meta";meta.textContent=Math.round(ep.duration||0)+" seconds · "+(ep.width||"—")+"×"+(ep.height||"—");const links=document.createElement("div");links.className="episode-actions";const play=document.createElement("a");play.href="#";play.textContent="Play";play.onclick=e=>{e.preventDefault();$("player").src=ep.stream_url;$("player").hidden=false;$("player").load();$("player").scrollIntoView({behavior:"smooth",block:"center"})};const down=document.createElement("a");down.href=ep.download_url;down.textContent="Download";links.append(play,down);row.append(title,meta,links);$("episodeList").append(row)}}catch(e){$("libraryStatus").textContent="Private library unavailable: "+e.message}}
+create.addEventListener("click",submitScript);updateCount();refreshHealth();refreshEpisodes();
+</script>
+</body></html>
