@@ -62,6 +62,7 @@ class ScriptJobRequest(BaseModel):
 
 class WorkerProgressRequest(BaseModel):
  job_id:str=Field(min_length=8,max_length=80)
+ worker_id:str=Field(min_length=36,max_length=36)
  status:str=Field(default="rendering")
  progress:int=Field(default=0,ge=0,le=99)
  message:str=Field(default="",max_length=500)
@@ -169,7 +170,7 @@ def worker_claim(request:Request):
  try: job=storage.claim_script_job()
  except storage.StorageError as exc: raise HTTPException(503,str(exc))
  if not job: return {'job':None}
- return {'job':{'id':job['id'],'title':job['title'],'plan':job['plan'],'attempt':job.get('attempt',1)}}
+ return {'job':{'id':job['id'],'title':job['title'],'plan':job['plan'],'attempt':job.get('attempt',1),'lease_owner':job.get('lease_owner')}}
 
 @app.post('/api/worker/progress')
 def worker_progress(payload:WorkerProgressRequest,request:Request):
@@ -177,11 +178,11 @@ def worker_progress(payload:WorkerProgressRequest,request:Request):
  try:
   current=storage.get_script_job(payload.job_id)
   if not current: raise HTTPException(404,'Script job not found')
-  if current.get('status') not in ('rendering','uploading'):
-   raise HTTPException(409,'Script job is not assigned to an active worker')
+  if current.get('status') not in ('rendering','uploading') or str(current.get('lease_owner'))!=payload.worker_id:
+   raise HTTPException(409,'This worker no longer owns the active render job.')
   if payload.status not in ('rendering','uploading','failed'):
    raise HTTPException(422,'Unsupported worker progress state')
-  updated=storage.update_script_job(payload.job_id,status=payload.status,progress=payload.progress,message=payload.message,error=payload.error or None)
+  updated=storage.update_script_job(payload.job_id,worker_id=payload.worker_id,status=payload.status,progress=payload.progress,message=payload.message,error=payload.error or None)
  except storage.StorageError as exc: raise HTTPException(503,str(exc))
  return {'job_id':payload.job_id,'status':updated['status'],'progress':updated['progress']}
 
@@ -192,8 +193,11 @@ def worker_complete(payload:WorkerProgressRequest,request:Request):
   episode=storage.get_episode(payload.job_id)
   if not episode or episode.get('validated') is not True:
    raise HTTPException(409,'A validated MP4 must be uploaded to the private library before completion.')
+  current=storage.get_script_job(payload.job_id)
+  if not current or str(current.get('lease_owner'))!=payload.worker_id:
+   raise HTTPException(409,'This worker no longer owns the active render job.')
   updated=storage.update_script_job(
-   payload.job_id,status='complete',progress=100,message='Validated MP4 saved in the private episode library.',
+   payload.job_id,worker_id=payload.worker_id,status='complete',progress=100,message='Validated MP4 saved in the private episode library.',
    duration=episode.get('duration'),width=episode.get('width'),height=episode.get('height'),fps=episode.get('fps'),
    episode_id=payload.job_id
   )
@@ -204,7 +208,10 @@ def worker_complete(payload:WorkerProgressRequest,request:Request):
 def worker_fail(payload:WorkerProgressRequest,request:Request):
  authorize_worker(request)
  try:
-  updated=storage.update_script_job(payload.job_id,status='failed',progress=payload.progress,message='The free render worker stopped this job.',error=payload.error or payload.message or 'Unknown render error')
+  current=storage.get_script_job(payload.job_id)
+  if not current or str(current.get('lease_owner'))!=payload.worker_id:
+   raise HTTPException(409,'This worker no longer owns the active render job.')
+  updated=storage.update_script_job(payload.job_id,worker_id=payload.worker_id,status='failed',progress=payload.progress,message='The free render worker stopped this job.',error=payload.error or payload.message or 'Unknown render error')
  except storage.StorageError as exc: raise HTTPException(503,str(exc))
  return {'job_id':payload.job_id,'status':updated['status'],'error':updated.get('error')}
 
