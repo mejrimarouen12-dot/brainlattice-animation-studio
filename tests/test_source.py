@@ -21,9 +21,10 @@ def test_script_submission_and_private_worker_routes_exist():
     assert "authorize_worker(request)" in MAIN
     assert "BRAINLATTICE_STORAGE_TOKEN" in MAIN
 
-def test_legacy_paid_generation_endpoint_is_locked():
-    assert "permanently disabled" in MAIN
-    assert "AGNES_ALLOW_BILLABLE" not in MAIN
+def test_legacy_paid_generation_code_has_been_removed():
+    assert "AGNES_API_KEY" not in MAIN
+    assert "apihub.agnes" not in MAIN
+    assert "/api/projects/volcano" not in MAIN
 
 def test_script_planner_enforces_runtime_contract():
     assert "MIN_WORDS = 115" in PLANNER
