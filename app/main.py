@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 import base64, binascii, secrets
 from pydantic import BaseModel, Field
 from app.youtube_package import volcano_youtube_package
+from app.script_pipeline import make_script_plan
 from app import storage
 
 ROOT=Path(__file__).resolve().parent.parent
@@ -34,7 +35,7 @@ def valid_session(token):
 @app.middleware("http")
 async def require_studio_login(request, call_next):
  path=request.url.path
- if path in ("/login","/logout","/healthz"):
+ if path in ("/login","/logout","/healthz") or path.startswith("/api/worker/"):
   return await call_next(request)
  user=os.getenv("APP_USERNAME","").strip()
  password=os.getenv("APP_PASSWORD","")
@@ -59,6 +60,23 @@ async def require_studio_login(request, call_next):
   return JSONResponse({"detail":"Authentication required","login_url":"/login"},status_code=401)
  return RedirectResponse(url="/login",status_code=303)
 JOBS={}; LOCK=threading.Lock()
+
+class ScriptJobRequest(BaseModel):
+ title:str=Field(default="",max_length=140)
+ script:str=Field(min_length=1,max_length=12000)
+
+class WorkerProgressRequest(BaseModel):
+ job_id:str=Field(min_length=8,max_length=80)
+ status:str=Field(default="rendering")
+ progress:int=Field(default=0,ge=0,le=99)
+ message:str=Field(default="",max_length=500)
+ error:str=Field(default="",max_length=700)
+
+def authorize_worker(request:Request):
+ supplied=request.headers.get("x-bl-worker-token","")
+ expected=os.getenv("BRAINLATTICE_STORAGE_TOKEN","").strip()
+ if len(expected)<48 or len(supplied)<48 or not hmac.compare_digest(supplied,expected):
+  raise HTTPException(401,"Free render worker is not authenticated")
 NARRATION=[
 "A volcano can look peaceful while pressure is building underneath. What is happening below the surface?",
 "Deep underground, melted rock is called magma. It can rise through cracks in Earth's crust.",
@@ -239,10 +257,82 @@ def home():return (ROOT/'static/index.html').read_text(encoding='utf-8')
 @app.get('/api/health')
 def health():
  s=storage.status()
- return {'ok':True,'ffmpeg':bool(shutil.which('ffmpeg')),'ffprobe':bool(shutil.which('ffprobe')),'edge_tts':bool(shutil.which('edge-tts')),'agnes_key_configured':bool(os.getenv('AGNES_API_KEY')),'agnes_generation_enabled':os.getenv('AGNES_ALLOW_BILLABLE','').lower()=='true','persistent_storage_configured':s['configured'],'storage_provider':s['provider'],'storage_bucket':s['bucket']}
+ return {'ok':True,'ffmpeg':bool(shutil.which('ffmpeg')),'ffprobe':bool(shutil.which('ffprobe')),'edge_tts':bool(shutil.which('edge-tts')),'agnes_generation_enabled':False,'script_renderer':'free_blender_colab_worker','worker_token_configured':len(os.getenv('BRAINLATTICE_STORAGE_TOKEN','').strip())>=48,'persistent_storage_configured':s['configured'],'storage_provider':s['provider'],'storage_bucket':s['bucket']}
 @app.get('/api/projects/volcano/youtube-package')
 def volcano_package():
  return volcano_youtube_package()
+
+@app.post('/api/script-jobs')
+def create_script_job(payload:ScriptJobRequest):
+ try:
+  plan=make_script_plan(payload.title,payload.script)
+ except ValueError as exc:
+  raise HTTPException(422,str(exc))
+ if not storage.is_configured():
+  raise HTTPException(503,'Private durable queue is not configured. Configure the BrainLattice storage token and Supabase URL on the preview server.')
+ job_id=str(uuid.uuid4())
+ job={'id':job_id,'title':plan['title'],'status':'queued','progress':0,'plan':plan}
+ try:
+  saved=storage.enqueue_script_job(job)
+ except storage.StorageError as exc:
+  raise HTTPException(503,'Private video queue is unavailable: '+str(exc))
+ return {'job_id':job_id,'status':saved['status'],'title':plan['title'],'duration_seconds':plan['duration_seconds'],'scene_count':plan['scene_count'],'word_count':plan['word_count'],'environments':[scene['environment'] for scene in plan['scenes']]}
+
+@app.get('/api/script-jobs/{job_id}')
+def script_job_status(job_id:str):
+ try: job=storage.get_script_job(job_id)
+ except storage.StorageError as exc: raise HTTPException(503,str(exc))
+ if not job: raise HTTPException(404,'Script job not found')
+ result={k:job.get(k) for k in ('id','title','status','progress','message','duration','width','height','created_at','started_at','updated_at','finished_at','error')}
+ if job.get('status')=='complete':
+  result['stream_url']=f'/api/episodes/{job_id}/stream'
+  result['download_url']=f'/api/episodes/{job_id}/download'
+ return result
+
+@app.post('/api/worker/claim')
+def worker_claim(request:Request):
+ authorize_worker(request)
+ try: job=storage.claim_script_job()
+ except storage.StorageError as exc: raise HTTPException(503,str(exc))
+ if not job: return {'job':None}
+ return {'job':{'id':job['id'],'title':job['title'],'plan':job['plan'],'attempt':job.get('attempt',1)}}
+
+@app.post('/api/worker/progress')
+def worker_progress(payload:WorkerProgressRequest,request:Request):
+ authorize_worker(request)
+ try:
+  current=storage.get_script_job(payload.job_id)
+  if not current: raise HTTPException(404,'Script job not found')
+  if current.get('status') not in ('rendering','uploading'):
+   raise HTTPException(409,'Script job is not assigned to an active worker')
+  if payload.status not in ('rendering','uploading','failed'):
+   raise HTTPException(422,'Unsupported worker progress state')
+  updated=storage.update_script_job(payload.job_id,status=payload.status,progress=payload.progress,message=payload.message,error=payload.error or None)
+ except storage.StorageError as exc: raise HTTPException(503,str(exc))
+ return {'job_id':payload.job_id,'status':updated['status'],'progress':updated['progress']}
+
+@app.post('/api/worker/complete')
+def worker_complete(payload:WorkerProgressRequest,request:Request):
+ authorize_worker(request)
+ try:
+  episode=storage.get_episode(payload.job_id)
+  if not episode or episode.get('validated') is not True:
+   raise HTTPException(409,'A validated MP4 must be uploaded to the private library before completion.')
+  updated=storage.update_script_job(
+   payload.job_id,status='complete',progress=100,message='Validated MP4 saved in the private episode library.',
+   duration=episode.get('duration'),width=episode.get('width'),height=episode.get('height'),fps=episode.get('fps'),
+   episode_id=payload.job_id
+  )
+ except storage.StorageError as exc: raise HTTPException(503,str(exc))
+ return {'job_id':payload.job_id,'status':updated['status'],'duration':updated.get('duration'),'stream_url':f'/api/episodes/{payload.job_id}/stream'}
+
+@app.post('/api/worker/fail')
+def worker_fail(payload:WorkerProgressRequest,request:Request):
+ authorize_worker(request)
+ try:
+  updated=storage.update_script_job(payload.job_id,status='failed',progress=payload.progress,message='The free render worker stopped this job.',error=payload.error or payload.message or 'Unknown render error')
+ except storage.StorageError as exc: raise HTTPException(503,str(exc))
+ return {'job_id':payload.job_id,'status':updated['status'],'error':updated.get('error')}
 
 @app.post('/api/projects/volcano')
 def create_volcano(background:BackgroundTasks):
