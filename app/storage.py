@@ -179,3 +179,36 @@ def signed_url(object_key: str, *, download_name: str | None = None, expires_in:
     if urlparse(url).scheme != "https" or urlparse(url).hostname != urlparse(base_url).hostname:
         raise StorageError("Storage returned an unexpected signed download host.")
     return url
+
+
+def enqueue_script_job(job: dict) -> dict:
+    """Persist a queued script job in the private episode bucket."""
+    job_id = str(job.get("id", "")).strip()
+    if not job_id or not all(ch.isalnum() or ch in "-_" for ch in job_id) or len(job_id) > 80:
+        raise StorageError("Invalid script job ID.")
+    result = _call("enqueue_job", job=job)
+    saved = result.get("job")
+    if not isinstance(saved, dict) or saved.get("id") != job_id or saved.get("status") != "queued":
+        raise StorageError("Private queue did not confirm the new script job.")
+    return saved
+
+
+def claim_script_job() -> dict | None:
+    """Claim the oldest queued job; one Colab worker should run at a time."""
+    result = _call("claim_job")
+    job = result.get("job")
+    return job if isinstance(job, dict) else None
+
+
+def get_script_job(job_id: str) -> dict | None:
+    result = _call("get_job", id=job_id)
+    job = result.get("job")
+    return job if isinstance(job, dict) else None
+
+
+def update_script_job(job_id: str, **values) -> dict:
+    result = _call("update_job", id=job_id, **values)
+    job = result.get("job")
+    if not isinstance(job, dict) or job.get("id") != job_id:
+        raise StorageError("Private queue did not confirm the script job update.")
+    return job
