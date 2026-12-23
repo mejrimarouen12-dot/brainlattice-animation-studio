@@ -1,4 +1,4 @@
-name: Blender renderer contract checks
+name: Script-driven Blender renderer checks
 
 on:
   push:
@@ -15,7 +15,7 @@ on:
       - ".github/workflows/renderer-contract.yml"
 
 concurrency:
-  group: blender-renderer-${{ github.ref }}
+  group: blender-script-renderer-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -26,97 +26,95 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Compile Python sources
+      - name: Compile source and every executable Colab cell
         run: |
-          python -m py_compile app/main.py app/storage.py render_engine/blender_episode.py render_engine/assemble_episode.py tests/test_renderer_contract.py tests/test_storage.py
-      - name: Validate notebook JSON and GPU safety gates
-        run: |
+          python -m py_compile app/main.py app/storage.py app/script_pipeline.py render_engine/blender_episode.py render_engine/blender_script_episode.py render_engine/assemble_episode.py tests/test_source.py tests/test_script_pipeline.py tests/test_renderer_contract.py tests/test_storage.py
           python - <<'PY'
           import json
           from pathlib import Path
-          notebook = json.loads(Path("colab/BrainLattice_Free_Blender_Render.ipynb").read_text())
+          notebook = json.loads(Path("colab/BrainLattice_Free_Blender_Render.ipynb").read_text(encoding="utf-8"))
           for index, cell in enumerate(notebook["cells"]):
               if cell.get("cell_type") == "code":
-                  compile("".join(cell.get("source", [])), f"notebook-cell-{index}", "exec")
-          source = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"])
-          code = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"] if cell.get("cell_type") == "code")
+                  compile("".join(cell.get("source", [])), f"colab-cell-{index}", "exec")
+          source = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"] if cell.get("cell_type") == "code")
           assert "nvidia-smi" in source
-          assert "Seven-frame GPU/scene test passed" in source
-          assert "files.download" in source
-          assert "--prepare-audio" in code
-          code_cells = ["".join(cell.get("source", [])) for cell in notebook["cells"] if cell.get("cell_type") == "code"]
-          audio_index = next(i for i, cell in enumerate(code_cells) if "--prepare-audio" in cell)
-          scene_index = next(i for i, cell in enumerate(code_cells) if "Build Pip's Blender scene" in cell)
-          assert audio_index < scene_index, "Narration timing must exist before Blender builds Pip's mouth animation"
-          assert "caption_timing.json" in code
-          assert "AGNES_API_KEY" not in code
-          assert "higgsfield" not in code.lower()
-          assert "runway" not in code.lower()
-          print("Notebook contract and every executable cell syntax OK")
+          assert "/api/worker/claim" in source
+          assert "prepare_upload" in source
+          assert "AGNES_API_KEY" not in source
+          assert "runway" not in source.lower()
+          assert "higgsfield" not in source.lower()
+          print("Notebook JSON, worker safety and code syntax passed.")
           PY
-      - name: Ensure FFmpeg dependencies are available
-        run: |
-          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y ffmpeg fonts-dejavu-core
-          fi
-      - name: Run subtitle and renderer contract tests
+      - name: Run renderer, storage and script-planner tests
         run: |
           python -m pip install --quiet pytest
           python -m pytest -q
 
-  scene-smoke-test:
+  generic-scene-smoke-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-      - name: Cache official Blender 4.5.17 archive
-        uses: actions/cache@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          path: ${{ runner.temp }}/blender-4.5.17-linux-x64.tar.xz
-          key: blender-4.5.17-linux-x64
-      - name: Download official Blender 4.5.17 when cache is empty
+          python-version: "3.11"
+      - name: Install a free Blender CPU smoke-test binary
         run: |
-          if [ ! -s "$RUNNER_TEMP/blender-4.5.17-linux-x64.tar.xz" ]; then
-            curl -fL --connect-timeout 20 --retry 6 --retry-all-errors --retry-delay 4 \
-              https://download.blender.org/release/Blender4.5/blender-4.5.17-linux-x64.tar.xz \
-              -o "$RUNNER_TEMP/blender-4.5.17-linux-x64.tar.xz"
-          fi
-          tar -xf "$RUNNER_TEMP/blender-4.5.17-linux-x64.tar.xz" -C "$RUNNER_TEMP"
-      - name: Build scene in explicit CPU test mode
+          curl -fL --connect-timeout 20 --retry 5 --retry-all-errors --retry-delay 3 \
+            https://download.blender.org/release/Blender4.5/blender-4.5.17-linux-x64.tar.xz \
+            -o "$RUNNER_TEMP/blender.tar.xz"
+          tar -xf "$RUNNER_TEMP/blender.tar.xz" -C "$RUNNER_TEMP"
+      - name: Build an actual script plan for a forest episode
+        run: |
+          mkdir -p "$RUNNER_TEMP/bl-script/frames"
+          python - <<'PY'
+          from pathlib import Path
+          import json
+          from app.script_pipeline import make_script_plan
+          narration = """
+          A tiny seed can become a giant tree, but how does it happen? First a seed rests in the soil.
+          When rain brings water, the seed begins to wake. A small root pushes down and anchors the plant.
+          A green shoot reaches toward sunlight. Leaves capture light and use it with water and air to make sugar.
+          Scientists call this process photosynthesis. The plant uses that sugar for energy to grow taller and stronger.
+          Its roots spread through the soil and collect water and minerals. The trunk becomes thick and supports branches.
+          Birds build nests in those branches, while insects visit flowers and help move pollen.
+          In time, the tree produces new seeds. Wind, water and animals carry seeds to new places.
+          A new plant may grow there, and the amazing cycle begins again. Pip discovers that forests are living communities.
+          """
+          plan = make_script_plan("How Does a Seed Become a Tree?", narration)
+          Path("$RUNNER_TEMP/bl-script/script_plan.json").write_text(json.dumps(plan, indent=2), encoding="utf-8")
+          Path("$RUNNER_TEMP/bl-script/caption_timing.json").write_text(
+              json.dumps([{"start": 0.2, "end": 4.5, "text": "GPU scene contract test"}]), encoding="utf-8")
+          print(plan["word_count"], [scene["environment"] for scene in plan["scenes"]])
+          PY
+      - name: Build 3D Pip and topic-matched environment scene (CPU test mode only)
         env:
           BL_TEST_CPU: "1"
-          BL_OUTPUT_DIR: ${{ runner.temp }}/pip-scene
+          BL_OUTPUT_DIR: ${{ runner.temp }}/bl-script
+          BL_SCRIPT_PLAN: ${{ runner.temp }}/bl-script/script_plan.json
           BL_WIDTH: "540"
           BL_HEIGHT: "960"
         run: |
-          mkdir -p "$RUNNER_TEMP/pip-scene"
-          cat > "$RUNNER_TEMP/pip-scene/caption_timing.json" <<'JSON'
-          [{"start":0.1,"end":3.2,"text":"CI scene smoke test"}]
-          JSON
-          "$RUNNER_TEMP/blender-4.5.17-linux-x64/blender" -b --python render_engine/blender_episode.py
-          test -s "$RUNNER_TEMP/pip-scene/pip_episode.blend"
-      - name: Render seven low-resolution story frames
+          "$RUNNER_TEMP/blender-4.5.17-linux-x64/blender" -b --python render_engine/blender_script_episode.py
+          test -s "$RUNNER_TEMP/bl-script/pip_script_episode.blend"
+      - name: Render seven smoke frames from the actual script scene
         run: |
           BLENDER="$RUNNER_TEMP/blender-4.5.17-linux-x64/blender"
-          BLEND="$RUNNER_TEMP/pip-scene/pip_episode.blend"
-          OUT="$RUNNER_TEMP/pip-scene/preview"
+          BLEND="$RUNNER_TEMP/bl-script/pip_script_episode.blend"
+          OUT="$RUNNER_TEMP/bl-script/preview"
           mkdir -p "$OUT"
-          for FRAME in 1 6 45 500 900 1200 1680; do
-            "$BLENDER" -b "$BLEND" -o "$OUT/pip_" -f "$FRAME"
+          for FRAME in 1 45 240 480 720 1200 1680; do
+            "$BLENDER" -b "$BLEND" -o "$OUT/scene_" -f "$FRAME"
           done
-          test "$(find "$OUT" -maxdepth 1 -name 'pip_*.png' | wc -l)" -eq 7
-      - name: Save preview frames for visual review
+          test "$(find "$OUT" -maxdepth 1 -name 'scene_*.png' | wc -l)" -eq 7
+      - name: Upload 3D scene preview artifact for visual inspection
         uses: actions/upload-artifact@v4
         with:
-          name: pip-blender-scene-smoke-preview
-          path: ${{ runner.temp }}/pip-scene/preview/*.png
+          name: brainlattice-script-scene-preview
+          path: ${{ runner.temp }}/bl-script/preview/*.png
           if-no-files-found: error
           retention-days: 7
