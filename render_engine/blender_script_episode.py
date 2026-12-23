@@ -385,7 +385,7 @@ def build_scene():
         cam.keyframe_insert(data_path="rotation_euler", frame=frame)
     rig.set_smooth_keys(cam)
 
-    for frame in (1, 45, 240, 480, 720, 960, 1200, 1440, 1680):
+    for frame in (1, 120, 360, 600, 840, 1080, 1320, 1560, 1680):
         scene.frame_set(frame)
         bpy.context.view_layer.update()
         face = bpy.data.objects.get("Pip | fox head")
