@@ -549,8 +549,13 @@ def build_scene():
         for obj in beat_objects:
             remap_beat_animation(obj, start, end)
             animate_visibility(obj, start, end)
-        group.location = (-3.2, -2.0, 0.0)
-        group.scale = (0.70, 0.70, 0.70)
+        if environment == "forest":
+            # Keep educational props above and beside Pip's face.
+            group.location = (-2.65, -2.0, 2.45)
+            group.scale = (0.80, 0.80, 0.80)
+        else:
+            group.location = (-3.2, -2.0, 0.0)
+            group.scale = (0.70, 0.70, 0.70)
         animate_scale(group, start, end)
         groups.append(group)
         group_objects.append(beat_objects)
