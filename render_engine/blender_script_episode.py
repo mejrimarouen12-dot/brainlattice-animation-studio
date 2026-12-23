@@ -154,59 +154,69 @@ def build_ocean(group, m):
 
 
 def build_forest(group, m):
-    # Distinct tree silhouettes: visible tapered trunks, branching limbs and compact layered crowns.
-    for i in range(5):
-        x = -2.15 + i * 1.30
-        z = 4.55 + (i % 2) * .25
-        spike("Forest | sculpted tree trunk", (x, 4.4, z), .25, .075, 5.7, m["brown"], group, 16)
-        line("Forest | left tree branch",
-             [(x,4.22,4.5),(x-.30,4.18,5.05),(x-.57,4.12,5.48)],
+    # Three visible trunk-and-crown silhouettes with enough negative space to read as trees.
+    for i, x in enumerate((-1.55, 0.0, 1.55)):
+        trunk_bottom = 2.15 + (i % 2) * .10
+        trunk_top = 6.35 + (i % 2) * .10
+        trunk_center = (trunk_bottom + trunk_top) / 2
+        trunk_height = trunk_top - trunk_bottom
+        spike("Forest | clearly visible tree trunk", (x, 4.5, trunk_center),
+              .19, .085, trunk_height, m["brown"], group, 20)
+        # Branches angle outward below the crown so the trunk remains visible.
+        line("Forest | left spreading branch",
+             [(x,4.32,4.4),(x-.30,4.25,4.85),(x-.58,4.18,5.35)],
              .075, m["brown"], group)
-        line("Forest | right tree branch",
-             [(x,4.25,4.7),(x+.28,4.18,5.18),(x+.53,4.12,5.50)],
-             .07, m["brown"], group)
+        line("Forest | right spreading branch",
+             [(x,4.34,4.55),(x+.31,4.25,4.98),(x+.58,4.18,5.35)],
+             .075, m["brown"], group)
         crown_mat = m["green"] if i % 2 else m["leaf"]
-        orb("Forest | central leafy crown", (x, 4.1, 6.85), (.62,.46,.78), crown_mat, group)
-        orb("Forest | left crown lobe", (x-.40,4.16,6.55), (.48,.40,.55), m["leaf"], group)
-        orb("Forest | right crown lobe", (x+.40,4.16,6.58), (.48,.40,.58), m["green"], group)
-        orb("Forest | upper crown highlight", (x+.08,3.93,7.20), (.39,.34,.43), m["leaf"], group)
+        orb("Forest | upper leafy crown", (x,4.12,6.55), (.49,.38,.57), crown_mat, group)
+        orb("Forest | left crown lobe", (x-.34,4.17,6.26), (.36,.32,.40), m["leaf"], group)
+        orb("Forest | right crown lobe", (x+.34,4.17,6.28), (.36,.32,.40), m["green"], group)
+        orb("Forest | sunlit crown tip", (x+.08,3.98,6.88), (.25,.23,.28), m["leaf"], group)
         for j in range(3):
-            leaf = orb("Forest | detailed leaf cluster",
-                       (x-.36+j*.34,3.72,6.25+(j%2)*.35),
-                       (.16,.055,.27), m["leaf"], group, 20, 12)
-            rig.key(leaf, 241, rotation=(0,0,-.22))
-            rig.key(leaf, 480, rotation=(0,0,.28))
-    # Forest-floor plants are staggered in depth rather than forming a flat row.
-    for x, y, z in [(-1.7,3.1,.75),(.35,4.2,.72),(1.9,2.7,.82)]:
-        orb("Forest | woodland shrub", (x,y,z), (.48,.30,.34), m["green"], group)
+            leaf = orb("Forest | moving leaf cluster",
+                       (x-.22+j*.22,3.82,5.95+(j%2)*.28),
+                       (.095,.035,.16), m["leaf"], group, 16, 10)
+            rig.key(leaf,241,rotation=(0,0,-.18))
+            rig.key(leaf,480,rotation=(0,0,.22))
+    # Small ferns, grass and flowers at the roots establish scale.
+    for x, y, z in [(-1.9,3.2,.65),(0.0,3.0,.62),(1.85,3.3,.68)]:
+        orb("Forest | low fern base",(x,y,z),(.32,.22,.20),m["green"],group)
         for side in (-1,1):
-            spike("Forest | grass blade", (x+side*.22,y-.08,z+.25), .10, .012, .58, m["leaf"], group, 8)
-    for i in range(10):
-        leaf = orb("Forest | floating leaf", (-2.0 + (i*.53)%4.8, 2.55, 3.2 + (i%4)*.80),
-                   (.105,.035,.22), m["leaf"], group, 16, 10)
-        rig.key(leaf, 241, rotation=(0,0,-.3))
-        rig.key(leaf, 480, rotation=(0,0,.8))
-
+            spike("Forest | fern frond",(x+side*.20,y-.04,z+.25),
+                  .075,.008,.55,m["leaf"],group,8)
+    for i in range(5):
+        x=-1.65+i*.82
+        orb("Forest | tiny woodland flower",(x,2.65,.48),(.11,.08,.11),
+            m["yellow"] if i%2 else m["pink"],group,16,10)
 
 def build_weather(group, m):
-    # Three separated cloud puffs read as clouds, not one oversized white blob.
-    centers = [(-1.35,4.8,6.0),(.45,4.9,6.45),(2.05,4.75,5.9)]
-    for index, (cx,cy,cz) in enumerate(centers):
-        orb("Weather | cloud core", (cx,cy,cz), (.56,.38,.46), m["cloud"], group)
-        orb("Weather | cloud left puff", (cx-.43,cy,cz-.10), (.39,.34,.35), m["cloud"], group)
-        orb("Weather | cloud right puff", (cx+.42,cy,cz-.08), (.40,.33,.36), m["cloud"], group)
-        orb("Weather | cloud top puff", (cx+.04,cy-.04,cz+.32), (.38,.31,.35), m["white"], group)
-    orb("Weather | golden sun", (2.9,5.0,7.1), (.55,.25,.55), m["yellow"], group)
-    for i in range(20):
-        x = -1.85 + (i % 5) * .88
-        z = 1.25 + (i // 5) * .78
-        drop = orb("Weather | falling raindrop", (x,3.0,z), (.035,.04,.20), m["cyan"], group, 16, 10)
-        rig.key(drop, 241, location=(x,3.0,z))
-        rig.key(drop, 480, location=(x-.12,3.0,z-.72))
-    line("Weather | distant lightning",
-         [(.75,3.5,5.5),(.48,3.5,4.85),(.82,3.5,4.5),(.43,3.5,3.55)],
-         .055, m["yellow"], group)
-
+    # A single layered storm cloud with irregular puffs; the sun is separated to one side.
+    cloud_center = (0.15,4.65,6.10)
+    orb("Weather | broad cloud base", cloud_center, (1.05,.38,.34), m["cloud"], group)
+    for name, offset, scale in (
+        ("left puff",(-.78,0,.12),(.46,.35,.42)),
+        ("middle puff",(-.25,-.02,.38),(.54,.38,.52)),
+        ("high puff",(.38,-.01,.49),(.48,.35,.48)),
+        ("right puff",(.83,0,.13),(.43,.33,.39)),
+        ("lower front puff",(.12,-.18,-.14),(.63,.26,.29)),
+    ):
+        orb("Weather | sculpted cloud " + name,
+            (cloud_center[0]+offset[0],cloud_center[1]+offset[1],cloud_center[2]+offset[2]),
+            scale,m["cloud"],group)
+    sun = orb("Weather | golden sun",(2.45,5.05,6.72),(.48,.22,.48),m["yellow"],group)
+    sun.rotation_euler[1] = .12
+    for index in range(14):
+        x=-1.55+(index%4)*.82
+        z=1.55+(index//4)*.72
+        drop=orb("Weather | individual falling raindrop",(x,3.05,z),
+                 (.032,.035,.15),m["cyan"],group,16,10)
+        rig.key(drop,241,location=(x,3.05,z))
+        rig.key(drop,480,location=(x-.13,3.05,z-.62))
+    line("Weather | stylized lightning bolt",
+         [(.82,3.55,5.6),(.55,3.55,4.95),(.84,3.55,4.6),(.42,3.55,3.7)],
+         .05,m["yellow"],group)
 
 def build_volcano(group, m):
     spike("Volcano | distant basalt cone", (1.5, 5.3, 3.0), 3.7, .25, 6.0, m["rock"], group, 48)
@@ -223,37 +233,49 @@ def build_volcano(group, m):
 
 
 def build_animal(group, m):
-    # A clearly readable friendly owl with facial features, wings, feet and a woodland perch.
-    body = orb("Animal | owl rounded body", (1.0,4.3,3.55), (.72,.53,.96), m["purple"], group)
-    belly = orb("Animal | owl cream chest", (1.0,3.83,3.42), (.49,.20,.67), m["cream"], group)
-    head = orb("Animal | owl head", (1.0,4.02,4.72), (.68,.52,.62), m["purple"], group)
+    # Friendly owl: facial details are placed clearly in front of the head toward camera (-Y).
+    body=orb("Animal | owl rounded body",(1.0,4.35,3.45),(.70,.52,.88),m["purple"],group)
+    orb("Animal | owl cream breast",(1.0,3.89,3.40),(.48,.18,.61),m["cream"],group)
+    head=orb("Animal | owl head",(1.0,4.02,4.62),(.64,.49,.58),m["purple"],group)
     for side in (-1,1):
-        spike("Animal | owl feather tuft", (1.0+side*.43,4.05,5.18), .20,.025,.55,m["purple"],group,20)
-        orb("Animal | owl eye white", (1.0+side*.25,3.52,4.78), (.22,.12,.25), m["white"], group)
-        orb("Animal | owl pupil", (1.0+side*.25,3.405,4.77), (.105,.055,.14), m["black"], group,20,12)
-        orb("Animal | owl eye glint", (1.0+side*.22,3.36,4.84), (.045,.028,.05), m["whiteGlow"], group,12,8)
-    spike("Animal | owl beak", (1.0,3.48,4.40), .14,.015,.30,m["yellow"],group,20)
-    wings = []
+        spike("Animal | feather ear tuft",(1.0+side*.39,4.05,5.02),
+              .19,.02,.52,m["purple"],group,20)
+        orb("Animal | large owl eye surround",(1.0+side*.245,3.55,4.70),
+            (.245,.14,.275),m["cream"],group)
+        orb("Animal | owl eye white",(1.0+side*.245,3.405,4.70),
+            (.175,.075,.19),m["white"],group)
+        orb("Animal | owl pupil",(1.0+side*.245,3.315,4.69),
+            (.087,.052,.12),m["black"],group,20,12)
+        orb("Animal | bright eye catchlight",(1.0+side*.215,3.270,4.755),
+            (.039,.025,.045),m["whiteGlow"],group,12,8)
+    spike("Animal | visible golden beak",(1.0,3.30,4.30),
+          .14,.012,.26,m["yellow"],group,24)
+    wings=[]
     for side in (-1,1):
-        wing = orb("Animal | owl wing", (1.0+side*.66,4.10,3.75), (.31,.24,.67), m["teal"], group)
-        wing.rotation_euler[1] = side*.28
+        wing=orb("Animal | owl wing",(1.0+side*.66,4.18,3.70),
+                 (.28,.22,.62),m["teal"],group)
+        wing.rotation_euler[1]=side*.25
         wings.append(wing)
-        foot = orb("Animal | owl foot", (1.0+side*.28,4.0,2.62), (.16,.16,.18), m["yellow"], group,16,10)
-        line("Animal | owl toes", [(1.0+side*.28,3.82,2.62),(1.0+side*.28-.13,3.73,2.53),
-             (1.0+side*.28+.13,3.73,2.53)], .045, m["yellow"], group)
-    perch = line("Animal | woodland perch", [(-.15,4.75,2.62),(.45,4.75,2.54),(1.05,4.75,2.60),
-             (1.65,4.75,2.53),(2.15,4.75,2.60)], .13, m["brown"], group)
-    tail = spike("Animal | owl tail feathers", (1.0,4.48,2.78), .25,.02,.95,m["teal"],group,7)
-    for i, leaf_x in enumerate((-.65,2.45)):
-        spike("Animal | habitat fern", (leaf_x,4.0,2.4), .34,.02,1.5,m["green"],group,9)
+        orb("Animal | feather pattern",(1.0+side*.66,3.96,3.58),
+            (.12,.07,.35),m["cyan"],group,16,10)
+        for toe in range(3):
+            line("Animal | owl toe",
+                 [(1.0+side*.25+toe*.07,3.77,2.70),
+                  (1.0+side*.25+toe*.07,3.67,2.55),
+                  (1.0+side*.25+toe*.07+side*.08,3.60,2.52)],
+                 .04,m["yellow"],group)
+    line("Animal | tree perch",
+         [(-.25,4.72,2.72),(.35,4.72,2.65),(1.05,4.72,2.72),(1.75,4.72,2.64),(2.25,4.72,2.72)],
+         .12,m["brown"],group)
+    for x in (-.65,2.55):
+        spike("Animal | habitat fern",(x,4.05,2.45),.30,.015,1.30,m["green"],group,9)
     for wing in wings:
-        rig.key(wing,241,rotation=(0,0,-.16))
-        rig.key(wing,480,rotation=(0,0,.20))
+        rig.key(wing,241,rotation=(0,0,-.14))
+        rig.key(wing,480,rotation=(0,0,.18))
     rig.key(body,241,location=body.location.copy())
-    rig.key(body,480,location=(1.05,4.3,3.68))
-    rig.key(head,241,rotation=(0,0,-.10))
+    rig.key(body,480,location=(1.03,4.35,3.56))
+    rig.key(head,241,rotation=(0,0,-.08))
     rig.key(head,480,rotation=(0,0,.10))
-
 
 def build_science(group, m):
     nucleus = orb("Science | glowing atom core", (1.2, 4.4, 4.35), (.57, .38, .57), m["yellow"], group)
@@ -362,6 +384,11 @@ def build_scene():
         objects_before = set(bpy.data.objects)
         builder(group, m)
         beat_objects = set(bpy.data.objects) - objects_before
+        unparented = [obj.name for obj in beat_objects if obj.parent != group]
+        if unparented:
+            raise RuntimeError(
+                f"Scene {index + 1} contains objects outside its visibility group: {unparented[:8]}"
+            )
         for obj in beat_objects:
             remap_beat_animation(obj, start, end)
         group.location = (-3.2, -2.0, 0.0)
@@ -421,6 +448,26 @@ def build_scene():
         cam.keyframe_insert(data_path="location", frame=frame)
         cam.keyframe_insert(data_path="rotation_euler", frame=frame)
     rig.set_smooth_keys(cam)
+
+    # Regression gate: exactly one 3D environment group must be active at every story midpoint.
+    for expected_index, group in enumerate(groups):
+        beat = plan["scenes"][expected_index]
+        midpoint = int(((float(beat["start"]) + float(beat["end"])) / 2) * FPS) + 1
+        scene.frame_set(midpoint)
+        bpy.context.view_layer.update()
+        depsgraph = bpy.context.evaluated_depsgraph_get()
+        active_groups = []
+        for candidate_index, candidate in enumerate(groups):
+            evaluated = candidate.evaluated_get(depsgraph)
+            scale_values = tuple(float(value) for value in evaluated.scale)
+            if max(abs(value) for value in scale_values) > .05:
+                active_groups.append(candidate_index + 1)
+        if active_groups != [expected_index + 1]:
+            raise RuntimeError(
+                f"3D environment overlap at frame {midpoint}: active groups {active_groups}; "
+                f"expected only scene {expected_index + 1}."
+            )
+        print("SCENE_GROUP_VISIBILITY", midpoint, active_groups)
 
     for frame in (1, 120, 360, 600, 840, 1080, 1320, 1560, 1680):
         scene.frame_set(frame)
