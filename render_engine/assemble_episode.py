@@ -123,11 +123,11 @@ def escape_subtitle_path(path: Path) -> str:
 def make_audio(work: Path) -> tuple[Path, Path, Path]:
     voice = work / "narration.mp3"
     music = work / "ambient_bed.wav"
-    rumble = work / "eruption_rumble.wav"
+    accent = work / "discovery_chime.wav"
     subtitles = work / "captions.srt"
     webvtt = work / "narration.vtt"
     timing_json = work / "caption_timing.json"
-    cached = (voice, music, rumble, subtitles, webvtt, timing_json)
+    cached = (voice, music, accent, subtitles, webvtt, timing_json)
     if all(path.exists() and path.stat().st_size > 100 for path in cached):
         return voice, music, subtitles
     edge_tts = shutil.which("edge-tts")
@@ -142,22 +142,32 @@ def make_audio(work: Path) -> tuple[Path, Path, Path]:
 
     run([
         "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-        "-f", "lavfi", "-i", f"sine=frequency=55:sample_rate=48000:duration={DURATION}",
-        "-f", "lavfi", "-i", f"sine=frequency=82.41:sample_rate=48000:duration={DURATION}",
-        "-f", "lavfi", "-i", f"anoisesrc=color=pink:amplitude=0.025:sample_rate=48000:duration={DURATION}",
+        "-f", "lavfi", "-i", f"sine=frequency=196:sample_rate=48000:duration={DURATION}",
+        "-f", "lavfi", "-i", f"sine=frequency=246.94:sample_rate=48000:duration={DURATION}",
+        "-f", "lavfi", "-i", f"sine=frequency=293.66:sample_rate=48000:duration={DURATION}",
+        "-f", "lavfi", "-i", f"sine=frequency=392:sample_rate=48000:duration={DURATION}",
+        "-f", "lavfi", "-i", f"anoisesrc=color=pink:amplitude=0.012:sample_rate=48000:duration={DURATION}",
         "-filter_complex",
-        "[0:a]volume=0.055,lowpass=f=180[a0];[1:a]volume=0.027,lowpass=f=240[a1];"
-        "[2:a]lowpass=f=520,volume=0.30[a2];[a0][a1][a2]amix=inputs=3:duration=longest:normalize=0,"
+        "[0:a]volume=0.030,tremolo=f=0.12:d=0.18[a0];[1:a]volume=0.022,tremolo=f=0.10:d=0.16[a1];"
+        "[2:a]volume=0.018,tremolo=f=0.08:d=0.14[a2];[3:a]volume=0.012[a3];"
+        "[4:a]lowpass=f=1400,highpass=f=500,volume=0.10[a4];"
+        "[a0][a1][a2][a3][a4]amix=inputs=5:duration=longest:normalize=0,"
         "afade=t=in:st=0:d=4,afade=t=out:st=65:d=5[m]",
         "-map", "[m]", "-t", str(DURATION), "-c:a", "pcm_s16le", str(music)
     ])
 
     run([
         "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-        "-f", "lavfi", "-i", "anoisesrc=color=brown:amplitude=0.20:sample_rate=48000:duration=12",
-        "-af", "lowpass=f=150,highpass=f=28,afade=t=in:st=0:d=2,afade=t=out:st=7:d=5,"
-        "volume=0.35,adelay=47000|47000,apad=pad_dur=70,atrim=duration=70",
-        "-t", str(DURATION), "-c:a", "pcm_s16le", str(rumble)
+        "-f", "lavfi", "-i", "sine=frequency=659.25:sample_rate=48000:duration=2",
+        "-f", "lavfi", "-i", "sine=frequency=783.99:sample_rate=48000:duration=2",
+        "-f", "lavfi", "-i", "sine=frequency=987.77:sample_rate=48000:duration=2",
+        "-filter_complex",
+        "[0:a]volume=0.13,afade=t=in:st=0:d=0.3,afade=t=out:st=1.2:d=0.8[a0];"
+        "[1:a]volume=0.09,afade=t=in:st=0.25:d=0.3,afade=t=out:st=1.2:d=0.8[a1];"
+        "[2:a]volume=0.06,afade=t=in:st=0.5:d=0.3,afade=t=out:st=1.2:d=0.8[a2];"
+        "[a0][a1][a2]amix=inputs=3:duration=longest,adelay=47000|47000,"
+        "apad=pad_dur=70,atrim=duration=70,volume=0.28[out]",
+        "-map", "[out]", "-t", str(DURATION), "-c:a", "pcm_s16le", str(accent)
     ])
     timed_captions = captions_from_vtt(webvtt)
     write_srt(subtitles, timed_captions)
@@ -187,7 +197,7 @@ def assemble(frames: Path, output: Path, work: Path) -> dict:
     common = [
         "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
         "-framerate", str(FPS), "-start_number", "1", "-i", str(pattern),
-        "-i", str(voice), "-i", str(music), "-i", str(work / "eruption_rumble.wav"),
+        "-i", str(voice), "-i", str(music), "-i", str(work / "discovery_chime.wav"),
         "-vf", vf,
         "-filter_complex",
         f"[1:a]atempo={tempo:.5f},volume=1.0,apad=pad_dur=2,atrim=duration={DURATION}[voice];"
@@ -208,7 +218,8 @@ def assemble(frames: Path, output: Path, work: Path) -> dict:
     except subprocess.CalledProcessError:
         output.unlink(missing_ok=True)
         run(common + [
-            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "19", "-threads", "2"
+            "-c:v", "libx264", "-preset", "medium", "-crf", "22", "-threads", "2",
+            "-maxrate", "4M", "-bufsize", "8M"
         ] + audio_and_container)
         video_encoder = "libx264"
 
