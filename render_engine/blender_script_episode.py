@@ -59,8 +59,12 @@ def line(name, points, radius, mat, parent, cyclic=False):
 
 def animate_scale(group, start, end):
     group.scale = (0.001, 0.001, 0.001)
-    rig.key(group, 1, scale=(0.001, 0.001, 0.001))
-    rig.key(group, start, scale=(1, 1, 1))
+    if start <= 1:
+        rig.key(group, 1, scale=(1, 1, 1))
+    else:
+        rig.key(group, 1, scale=(0.001, 0.001, 0.001))
+        rig.key(group, start - 1, scale=(0.001, 0.001, 0.001))
+        rig.key(group, start, scale=(1, 1, 1))
     rig.key(group, end, scale=(1, 1, 1))
     if end < TOTAL_FRAMES:
         rig.key(group, end + 1, scale=(0.001, 0.001, 0.001))
