@@ -288,43 +288,6 @@ def build_forest(group, m):
                 rig.key(wing,241,rotation=(0,side*.3,-.15)); rig.key(wing,480,rotation=(0,side*.6,.15))
             rig.key(butterfly,241,location=butterfly.location.copy()); rig.key(butterfly,480,location=(x+.25,2.9,4.1+(i%2)*.7))
 
-    # Three visible trunk-and-crown silhouettes with enough negative space to read as trees.
-    for i, x in enumerate((-1.55, 0.0, 1.55)):
-        trunk_bottom = 2.15 + (i % 2) * .10
-        trunk_top = 6.35 + (i % 2) * .10
-        trunk_center = (trunk_bottom + trunk_top) / 2
-        trunk_height = trunk_top - trunk_bottom
-        spike("Forest | clearly visible tree trunk", (x, 4.5, trunk_center),
-              .19, .085, trunk_height, m["brown"], group, 20)
-        # Branches angle outward below the crown so the trunk remains visible.
-        line("Forest | left spreading branch",
-             [(x,4.32,4.4),(x-.30,4.25,4.85),(x-.58,4.18,5.35)],
-             .075, m["brown"], group)
-        line("Forest | right spreading branch",
-             [(x,4.34,4.55),(x+.31,4.25,4.98),(x+.58,4.18,5.35)],
-             .075, m["brown"], group)
-        crown_mat = m["green"] if i % 2 else m["leaf"]
-        orb("Forest | upper leafy crown", (x,4.12,6.55), (.49,.38,.57), crown_mat, group)
-        orb("Forest | left crown lobe", (x-.34,4.17,6.26), (.36,.32,.40), m["leaf"], group)
-        orb("Forest | right crown lobe", (x+.34,4.17,6.28), (.36,.32,.40), m["green"], group)
-        orb("Forest | sunlit crown tip", (x+.08,3.98,6.88), (.25,.23,.28), m["leaf"], group)
-        for j in range(3):
-            leaf = orb("Forest | moving leaf cluster",
-                       (x-.22+j*.22,3.82,5.95+(j%2)*.28),
-                       (.095,.035,.16), m["leaf"], group, 16, 10)
-            rig.key(leaf,241,rotation=(0,0,-.18))
-            rig.key(leaf,480,rotation=(0,0,.22))
-    # Small ferns, grass and flowers at the roots establish scale.
-    for x, y, z in [(-1.9,3.2,.65),(0.0,3.0,.62),(1.85,3.3,.68)]:
-        orb("Forest | low fern base",(x,y,z),(.32,.22,.20),m["green"],group)
-        for side in (-1,1):
-            spike("Forest | fern frond",(x+side*.20,y-.04,z+.25),
-                  .075,.008,.55,m["leaf"],group,8)
-    for i in range(5):
-        x=-1.65+i*.82
-        orb("Forest | tiny woodland flower",(x,2.65,.48),(.11,.08,.11),
-            m["yellow"] if i%2 else m["pink"],group,16,10)
-
 def build_weather(group, m):
     # A single layered storm cloud with irregular puffs; the sun is separated to one side.
     cloud_center = (0.15,4.65,6.10)
